@@ -31,6 +31,6 @@ How to run it (builder):
 | 13 | `docker compose down -v` removes only our containers; the other containers on this machine still run | PASS | Removed only `ocs-preflight-web-1` and its network; the 4 `exercises-*` containers still run. |
 | 14 | Subagent: the `reviewer` agent can be spawned and returns a one-line answer | PASS | Replied "reviewer agent OK chore/p00-preflight". |
 | 15 | WebSearch returns results for "FastAPI websockets documentation" | PASS | Top result: fastapi.tiangolo.com/advanced/websockets/. |
-| 16 | `gh pr review <n> --comment` posts a comment on the draft PR | PENDING | |
+| 16 | `gh pr review <n> --comment` posts a comment on the draft PR | PASS | `gh pr review 1 --comment` posted. |
 | 17 | Mark the PR ready and merge it with `gh pr merge --merge --delete-branch` | PENDING | |
 | 18 | Push a tag `preflight-ok` on the merge commit | PENDING | |

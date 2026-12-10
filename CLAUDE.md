@@ -39,7 +39,15 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Bash runs in a sandbox: writes only inside this repo, network only to GitHub, PyPI and npm.
   Assume the sandbox cannot reach host `localhost`. Anything that needs the database or the running app
   runs through Docker: `docker compose run --rm ...` or `docker compose exec ...`.
-- Files created by containers on bind mounts must not end up root-owned: pass `--user "$(id -u):$(id -g)"`.
+- Docker works only as a bare, single command (it is excluded from the sandbox). Inside a compound command
+  (`cd x && docker ...`, pipes, `$(...)`) it runs sandboxed and the socket is denied. Use absolute paths:
+  `docker compose -f /abs/path/compose.yaml ...`. To reach a running service, use a container on the
+  compose network, not host `localhost`.
+- Files created by containers on bind mounts must not end up root-owned: pass `--user 1000:1000`
+  (literal; `$(id -u)` would make the command compound).
+- `.git/config` is read-only in the sandbox: `git push -u` cannot set upstream. Push with `git push origin <branch>`.
+- `uv python install` needs `--no-bin` (it otherwise links into `~/.local/bin`). Python 3.13 is already in `.cache/uv-python`.
+- Playwright: use the `mcr.microsoft.com/playwright:<ver>-noble` Node image; the `playwright/python` image lacks the package.
 - Node 22, uv caches and npm cache are preconfigured through environment variables (`.cache/` is gitignored).
 - GitHub access is a token scoped to this one repo (`GH_TOKEN`). `gh pr review --approve` is impossible
   on your own PR; use `--comment`.

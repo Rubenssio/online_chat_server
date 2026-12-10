@@ -17,3 +17,15 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [would-have-asked] One backend process with in-memory presence and connection registry. Enough for
   300 users; scaling out would need a shared broker. (Chosen by the planning session.)
 - [routine] App on http://localhost:3080, Mailpit UI on 8025; ports 8080, 5672 and 15672 are in use here.
+
+## 2026-12-10 P00 preflight
+- [routine] Docker commands run as bare single commands with absolute paths; compound commands are
+  sandboxed and cannot reach the Docker socket. Added as a CLAUDE.md gotcha.
+- [routine] Sandboxed Bash cannot reach host `localhost` (check 9 FAIL, as expected). Running services are
+  reached from containers on the compose network instead.
+- [routine] `.git/config` is write-protected by the sandbox, so branches have no upstream; push with
+  `git push origin <branch>`.
+- [routine] `uv python install` needs `--no-bin`; Playwright uses the Node image (`npx playwright`), since the
+  Python image lacked the package.
+- [routine] Results of checks 17-18 and the Result line are recorded on `dev` after the merge, since they
+  can only be known after it.
