@@ -68,14 +68,15 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     conn = hub.connect(websocket, auth.user.id, auth.session.id)
     writer = asyncio.create_task(conn.run_writer())
     conn.writer = writer
-    # A sign-out committed between the lookup above and `connect` did not see this socket in the hub.
-    # Checking again after registering closes that gap: a later sign-out finds the socket in the hub.
-    async with get_sessionmaker()() as db:
-        still_valid = await db.scalar(select(UserSession.id).where(UserSession.id == auth.session.id))
-    if still_valid is None:
-        conn.close(CLOSE_NOT_AUTHENTICATED)
     reader = asyncio.create_task(_read_frames(websocket, hub, conn))
     try:
+        # A sign-out committed between the lookup above and `connect` did not see this socket in the hub.
+        # Checking again after registering closes that gap: a later sign-out finds the socket in the hub.
+        # Inside `try`, so a failing query still unregisters the socket.
+        async with get_sessionmaker()() as db:
+            still_valid = await db.scalar(select(UserSession.id).where(UserSession.id == auth.session.id))
+        if still_valid is None:
+            conn.close(CLOSE_NOT_AUTHENTICATED)
         # The reader ends when the client leaves; the writer ends when the server closes the socket.
         await asyncio.wait({reader, writer}, return_when=asyncio.FIRST_COMPLETED)
     finally:
