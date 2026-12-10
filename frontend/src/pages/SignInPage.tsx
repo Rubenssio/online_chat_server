@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router";
 
-import { Button, Checkbox, FormControlLabel, Link, Stack, TextField } from "@mui/material";
+import { Alert, Button, Checkbox, FormControlLabel, Link, Stack, TextField } from "@mui/material";
 
 import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { FormPage } from "../components/FormPage";
 
 export function SignInPage() {
-  const { signIn } = useAuth();
+  const { state, signIn } = useAuth();
+  const notice = state.status === "anonymous" ? state.notice : undefined;
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +37,11 @@ export function SignInPage() {
   return (
     <FormPage title="Sign in" onSubmit={() => void submit()} error={error}>
       <Stack spacing={2}>
+        {notice && (
+          <Alert severity="info" role="status">
+            {notice}
+          </Alert>
+        )}
         <TextField
           label="Email"
           type="email"

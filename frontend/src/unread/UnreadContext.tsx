@@ -92,6 +92,9 @@ export function UnreadProvider({ children }: { children: ReactNode }) {
         setCount(key, frame.count);
       } else if (frame.type === "room_removed" && key !== null) {
         setCount(key, 0);
+      } else if (frame.type === "contacts_changed") {
+        // A peer's account may be gone with its dialog (2.1.5); drop counts of dialogs that no longer exist.
+        if ([...current.current.keys()].some((k) => k.startsWith("dialog:"))) void load();
       } else if (frame.type === "message_deleted" && key !== null) {
         // Whether the deleted message was unread is known only to the server.
         if ((current.current.get(key) ?? 0) > 0) void load();
