@@ -85,3 +85,38 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Review of PR #4: round 1 MERGE with 5 non-blocking findings. Fixed two at once because they touch
   requirements (remembered cookie now slides with use, 3.5; reset mail sent after the response, no timing
   leak); the rest are in `docs/followups.md`. Round 2 MERGE.
+- [routine] Released v0.2.0: PR #5 dev -> main, tag on the merge commit b64491f.
+
+## 2026-12-11 M02 realtime and presence
+- [would-have-asked] WebSocket contract (docs/api.md M02): one socket per tab; client sends only
+  `activity` and `ping`; server sends `ready` (snapshot), `presence` (changes), `pong`, `error`. Close codes
+  4401 (not authenticated / session ended) and 4403 (origin). Accept-then-close so the browser can read the
+  code; a rejected handshake would only show a generic failure.
+- [would-have-asked] AFK is decided on the server from activity timestamps, not reported by the client
+  ("I am idle"). Options: client-side idle detection (background tabs throttle timers, so AFK could be late
+  or never sent; and it trusts the client) vs server timers. Cost: an `activity` frame at most every 5 s
+  while the user interacts, so AFK can come up to 5 s early. Within the spirit of "more than 1 minute".
+- [would-have-asked] Presence is visible to every signed-in user and every change is broadcast to all
+  sockets. Options: per-user subscriptions (client lists ids it shows), or server-computed interest sets
+  (contacts + room co-members; needs DB queries and updates on every membership change). Presence is shown in
+  public room member lists anyway, and 300 users make a broadcast cheap. Revisit if privacy rules appear.
+- [would-have-asked] Security: WebSocket Origin check (no Origin allowed for non-browser clients; else same
+  host:port as `Host`, or the `PUBLIC_URL` origin). nginx now passes `Host` with the port on `/ws`.
+- [would-have-asked] Ending a session closes its sockets with 4401, and the client then signs out locally
+  (closes the M02 follow-up from PR #4). A password change closes nothing (sessions stay valid, as in M01).
+- [would-have-asked] New dev dependency `httpx-ws` (tests only): async WebSocket client over ASGI in the same
+  event loop as the async DB engine. Starlette's TestClient runs the app on another loop/thread, which breaks
+  the shared asyncpg pool.
+- [routine] Own presence shown as a small status pill in the app bar, so M02 has a visible result; room and
+  contact lists (M03, M05) reuse `PresenceIndicator` and `usePresence(userId)`.
+- [routine] Dots drawn with CSS (filled / half / hollow) plus a text label; glyphs rendered tiny in the
+  Playwright fonts and were low-contrast on the app bar.
+- [routine] Per-socket bounded outbox (512 frames) with a writer task; overflow closes the socket (1008).
+  Frames over 64 KiB close it with 1009 (uvicorn `--ws-max-size 65536` plus an app check).
+- [routine] Setting `PRESENCE_AFK_SECONDS` (default 60); tests shorten `app.state.realtime.afk_seconds`.
+- [routine] `resolve_session` extracted from the `Auth` dependency, so HTTP and WebSocket share session rules.
+- [routine] Review of PR #6: round 1 MERGE with 7 non-blocking findings. Fixed three at once (a sign-out
+  racing the handshake could leave a socket of an ended session open, which M04 would send messages to;
+  no reconnect after 4403; reader errors logged). Round 2 MERGE with one more finding (cleanup skipped if
+  the re-check query fails), fixed too. The rest are in `docs/followups.md`.
+- [routine] CI caught a flaky UI test (socket looked up before the effect opened it); tests now wait for it.

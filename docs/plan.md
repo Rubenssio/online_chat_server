@@ -17,8 +17,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M01 Accounts and sessions (v0.2.0). 2.1.1-2.1.4, 2.2.4, 3.5. Register, sign in/out, persistent login,
   password change, password reset through Mailpit, active sessions screen with browser/IP and revoke.
   Done 2026-12-11: PR #4; 124 backend + 22 UI tests, e2e scenario through real Mailpit; API in `docs/api.md`.
-- [ ] M02 Realtime and presence (v0.3.0). 2.2.1-2.2.3, 2.7.2, 3.2. WebSocket gateway, multi-tab
+- [x] M02 Realtime and presence (v0.3.0). 2.2.1-2.2.3, 2.7.2, 3.2. WebSocket gateway, multi-tab
   online/AFK/offline, propagation under 2 seconds.
+  Done 2026-12-11: PR #6; 177 backend + 35 UI tests, e2e through nginx (real 60 s AFK, < 10 ms propagation).
 - [ ] M03 Rooms (v0.4.0). 2.4.1-2.4.9, 4.5. Create, public catalog with search, join/leave, private rooms
   and invitations, owner/admin roles, bans, Manage Room modal.
 - [ ] M04 Room messaging (v0.5.0). 2.5.2-2.5.6, 3.2, 3.3, 4.2, 4.3. Send/receive, multiline, emoji, 3 KB

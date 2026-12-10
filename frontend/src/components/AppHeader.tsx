@@ -5,10 +5,13 @@ import { AppBar, Box, Button, Toolbar, Typography } from "@mui/material";
 
 import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { useRealtime } from "../realtime/RealtimeContext";
+import { PresenceIndicator } from "./PresenceIndicator";
 
 /** Top menu (Appendix A): logo and sign-in links when signed out, account links when signed in. */
 export function AppHeader() {
   const { state, signOut } = useAuth();
+  const { statusOf } = useRealtime();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +48,15 @@ export function AppHeader() {
         )}
         {state.status === "signedIn" && (
           <>
+            <Box
+              component="span"
+              role="status"
+              aria-live="polite"
+              aria-label="Your status"
+              sx={{ mr: 1, px: 1.25, py: 0.25, borderRadius: 4, bgcolor: "background.paper", color: "text.primary" }}
+            >
+              <PresenceIndicator status={statusOf(state.user.id)} />
+            </Box>
             <Button color="inherit" component={RouterLink} to="/sessions">
               Sessions
             </Button>

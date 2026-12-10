@@ -148,9 +148,10 @@ async def login(body: LoginIn, request: Request, response: Response, db: Db) -> 
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(auth: Auth, response: Response, db: Db) -> None:
+async def logout(auth: Auth, request: Request, response: Response, db: Db) -> None:
     await db.execute(delete(UserSession).where(UserSession.id == auth.session.id))
     await db.commit()
+    await request.app.state.realtime.end_sessions({auth.session.id})
     clear_cookie(response)
 
 
@@ -220,7 +221,7 @@ async def _send_quietly(mailer: Mailer, message: EmailMessage) -> None:
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(rate_limit("password_reset", 10, 60))],
 )
-async def reset_password(body: ResetIn, db: Db) -> None:
+async def reset_password(body: ResetIn, request: Request, db: Db) -> None:
     now = now_utc()
     # Mark used atomically, so two concurrent requests cannot both use one token.
     user_id = await db.scalar(
@@ -241,3 +242,4 @@ async def reset_password(body: ResetIn, db: Db) -> None:
     # Recovery assumes the account may be compromised: sign out every browser.
     await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
     await db.commit()
+    await request.app.state.realtime.end_user(user_id)

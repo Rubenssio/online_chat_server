@@ -1,12 +1,16 @@
 """Small helpers shared by the acceptance tests. Built only on the HTTP contract in docs/api.md."""
 
 import re
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from email.message import EmailMessage
 from typing import Any
 from urllib.parse import unquote
 
 import httpx
 from fastapi import FastAPI
+from httpx_ws import AsyncWebSocketSession, aconnect_ws
+from httpx_ws.transport import ASGIWebSocketTransport
 
 COOKIE_NAME = "chat_session"
 PASSWORD = "s3cret-pass"  # 11 characters, inside the 8..128 rule  # noqa: S105
@@ -102,3 +106,22 @@ def reset_token_from(message: EmailMessage) -> str:
     match = RESET_LINK.search(mail_text(message))
     assert match, "reset mail does not contain a /reset-password?token=... link"
     return unquote(match.group(1))
+
+
+@asynccontextmanager
+async def open_ws(
+    app: FastAPI, client: httpx.AsyncClient, headers: dict[str, str] | None = None
+) -> AsyncGenerator[AsyncWebSocketSession]:
+    """Open `/ws` as the browser `client` (its cookies are sent). One call = one browser tab.
+
+    Use it with `async with` inside the test body: the WebSocket transport runs a task group that must be
+    entered and exited in the same task, so it cannot live in a pytest fixture.
+    """
+    async with (
+        httpx.AsyncClient(
+            transport=ASGIWebSocketTransport(app=app), base_url="http://test", cookies=client.cookies
+        ) as http,
+        # httpx-ws calls headers.update(...), so it needs a dict, never None.
+        aconnect_ws("/ws", http, headers=dict(headers or {})) as ws,
+    ):
+        yield ws

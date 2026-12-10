@@ -44,6 +44,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Online Chat <no-reply@chat.local>}
       # Shown on the password-reset screen. Set it to an empty value when using real SMTP.
       DEV_MAILBOX_URL: ${DEV_MAILBOX_URL-http://localhost:8025}
+      PRESENCE_AFK_SECONDS: ${PRESENCE_AFK_SECONDS:-60}
     depends_on:
       db:
         condition: service_healthy
