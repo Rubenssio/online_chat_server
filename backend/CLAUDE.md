@@ -27,3 +27,8 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
 - Rooms (`app/api/rooms.py`): any request that changes membership, roles, bans or invitations must load the
   room with `load_room(..., lock=True)` (row lock) before checking anything, or concurrent requests can break
   the ban/membership rules. Send WebSocket hints only after `commit()`, and never put room data in them.
+- Contacts and dialogs: anything that changes the relation of two users must call
+  `lock_pair(db, x, y)` (exclusive) before reading anything; dialog writes call `lock_pair(..., shared=True)`
+  and check the pair state after it. Pairs are stored smaller id first (`ordered(x, y)`).
+- Messages: every query on `messages` must be confined to one chat (`Message.room_id == ...` or
+  `Message.dialog_id == ...`); the helpers in `app/api/messages.py` take that condition as `chat`.

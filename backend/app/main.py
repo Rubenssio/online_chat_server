@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from app.api import auth, health, messages, rooms, sessions, ws
+from app.api import auth, contacts, dialogs, health, messages, rooms, sessions, ws
 from app.config import get_settings
 from app.mail import make_mailer
 from app.ratelimit import RateLimiter
@@ -28,6 +28,8 @@ def create_app() -> FastAPI:
     app.include_router(sessions.router, prefix="/api")
     app.include_router(rooms.router, prefix="/api")
     app.include_router(messages.router, prefix="/api")
+    app.include_router(contacts.router, prefix="/api")
+    app.include_router(dialogs.router, prefix="/api")
     app.include_router(ws.router)
     return app
 
