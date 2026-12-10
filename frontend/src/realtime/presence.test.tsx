@@ -1,5 +1,5 @@
 // M02 UI tests: presence over the WebSocket (2.2.1-2.2.3, 2.7.2) and session end by socket close (2.2.4).
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PresenceIndicator } from "../components/PresenceIndicator";
@@ -17,11 +17,17 @@ afterEach(() => {
 
 const SIGNED_IN = { "GET /api/auth/me": { status: 200, body: ALICE } };
 
+/** The socket opens in an effect after the signed-in render; on slow machines that is a moment later. */
+async function openedSocket(): Promise<FakeWebSocket> {
+  await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+  return FakeWebSocket.latest();
+}
+
 async function signedInWithSocket(): Promise<FakeWebSocket> {
   stubApi(SIGNED_IN);
   renderApp("/");
   await screen.findByRole("heading", { name: "Welcome, alice" });
-  const socket = FakeWebSocket.latest();
+  const socket = await openedSocket();
   act(() => {
     socket.serverOpen();
     socket.serverSend({ type: "ready", user_id: ALICE.id, presence: [{ user_id: ALICE.id, status: "online" }] });
@@ -45,7 +51,7 @@ describe("presence in the header (2.2.1)", () => {
     renderApp("/");
     await screen.findByRole("heading", { name: "Welcome, alice" });
     expect(within(ownStatus()).getByText("Offline")).toBeInTheDocument();
-    const socket = FakeWebSocket.latest();
+    const socket = await openedSocket();
     act(() => {
       socket.serverOpen();
       socket.serverSend({ type: "ready", user_id: 1, presence: [{ user_id: 1, status: "online" }] });
