@@ -34,6 +34,9 @@ class RoomMember(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     is_admin: Mapped[bool] = mapped_column(default=False)
+    # Read marker (2.7.1): newest message id this member has read. Set to the newest message on join, so
+    # history from before joining is not unread; goes away with the membership.
+    last_read_id: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -32,8 +32,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M06 Attachments (v0.7.0). 2.6.1-2.6.5, 3.4. Upload button and paste, 20 MB / 3 MB limits, original
   file name, comment, access control, deletion with the room.
   Done 2026-12-11: PR #14; 795 backend + 88 UI tests, e2e with two browsers through nginx (15 checks, real paste).
-- [ ] M07 Unread indicators (v0.8.0). 2.7.1, 4.4. Per-room and per-contact, cleared on open, delivery to
+- [x] M07 Unread indicators (v0.8.0). 2.7.1, 4.4. Per-room and per-contact, cleared on open, delivery to
   users who were offline.
+  Done 2026-12-11: PR #16; 862 backend + 98 UI tests, e2e with two browsers and two tabs through nginx (11 checks).
 - [ ] M08 Account deletion and consistency (v0.9.0). 2.1.5, 2.4.6, 3.6. Cascades, audit of membership,
   bans, file access and role rules with tests for each.
 - [ ] M09 UI and accessibility pass (v0.10.0). Section 4 and Appendix A wireframes. Layout, accordion

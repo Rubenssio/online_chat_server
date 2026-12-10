@@ -55,6 +55,9 @@ class Dialog(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_a_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     user_b_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Read markers (2.7.1): newest message id each side has read; 0 = nothing read yet.
+    user_a_last_read_id: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    user_b_last_read_id: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (

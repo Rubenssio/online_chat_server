@@ -37,3 +37,8 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   build a file path from user input; only `FileStore.path(key)`.
 - Uploads: `UploadFile` arrives fully spooled; copy it with `FileStore.save` (thread pool), never read it all
   into memory. Tests set `UPLOAD_DIR` to a temp directory in `conftest.py`.
+- SQLAlchemy does not correlate through a subquery used in FROM (`select ... from (select ... limit n)`): the
+  inner select silently adds the outer table to its FROM (a cross join). Use `.correlate_except(Model)` and
+  check the compiled SQL (see `unread_count` in `app/api/unread.py`).
+- Anything that adds a room member must set `last_read_id` to the room's newest message id (M07), or the
+  whole history counts as unread for them.

@@ -21,3 +21,6 @@ The why and the gotchas.
 - Server pushes about rooms are refetch hints. Listen with `useRealtime().subscribe(listener)` and refetch
   through the API; also refetch on `ready` (sent after every reconnect), because hints sent while the socket
   was down are lost.
+- Unread (`src/unread/`): a chat is "read" only while `ChatView` is mounted *and* the tab is visible
+  (`document.visibilityState`). Tests that need a hidden tab spy on that getter. Inside a room the rooms list is
+  a collapsed accordion, so its links are not in the accessibility tree; assert on the Rooms header total.

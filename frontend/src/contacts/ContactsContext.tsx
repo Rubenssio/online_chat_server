@@ -17,9 +17,18 @@ type ContactsValue = {
 
 const ContactsContext = createContext<ContactsValue | null>(null);
 
+/** A listed dialog got a message: update its `last_message_id` and keep newest activity first. */
+function withNewMessage(dialogs: Dialog[], peerId: number, messageId: number): Dialog[] {
+  const updated = dialogs.map((d) =>
+    d.peer.id === peerId && (d.last_message_id ?? 0) < messageId ? { ...d, last_message_id: messageId } : d,
+  );
+  return updated.sort((a, b) => (b.last_message_id ?? 0) - (a.last_message_id ?? 0));
+}
+
 /**
  * The signed-in user's contacts for the sidebar and the Contacts page. Refetched on `contacts_changed` hints,
- * after every (re)connect, and (dialogs only) when a dialog message arrives from someone not listed yet.
+ * after every (re)connect, and (dialogs only) when a dialog message arrives from someone not listed yet; a
+ * message in a listed dialog updates that dialog in place.
  */
 export function ContactsProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth();
@@ -60,8 +69,10 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
     void reload();
     const unsubscribe = subscribe((frame) => {
       if (frame.type === "ready" || frame.type === "contacts_changed") void reload();
-      else if (frame.type === "message_created" && frame.peer_id !== null && !listed.current.has(frame.peer_id)) {
-        void loadDialogs();
+      else if (frame.type === "message_created" && frame.peer_id !== null) {
+        const peerId = frame.peer_id;
+        if (!listed.current.has(peerId)) void loadDialogs();
+        else setDialogs((previous) => previous && withNewMessage(previous, peerId, frame.message.id));
       }
     });
     return () => {

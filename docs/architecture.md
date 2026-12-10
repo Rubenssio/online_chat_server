@@ -1,6 +1,6 @@
 # Architecture
 
-Status: M06 (attachments). Sections marked *planned* describe what later milestones add.
+Status: M07 (unread indicators). Sections marked *planned* describe what later milestones add.
 
 ## Overview
 
@@ -45,6 +45,7 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/api/contacts.py` friends, friend requests, user bans, and the per-pair lock.
 - `app/api/dialogs.py` personal dialogs on the same message model.
 - `app/api/attachments.py` upload form fields and the authorized download; `app/files.py` the file store.
+- `app/api/unread.py` read markers and unread counts (the dialog read route lives in `dialogs.py`).
 - `app/api/ws.py` the `/ws` endpoint: Origin and cookie check, then one reader and one writer task per socket.
 - HTTP contract: `docs/api.md`.
 - `alembic/` migrations.
@@ -83,7 +84,8 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
   dialog), random `storage_key` (the file name on disk), original `filename`, `content_type`, `size`,
   `is_image`, `comment`.
 
-*Planned* (M07 onwards): read markers.
+- Read markers: `room_members.last_read_id` (set to the room's newest message on join) and
+  `dialogs.user_a_last_read_id` / `user_b_last_read_id`; 0 means nothing read.
 
 ## Rooms (M03)
 
@@ -145,6 +147,24 @@ Deletion: rows cascade in the database; the files are removed after the commit (
 A crash in between leaves orphans, which a sweep at startup removes (it compares the directory with the
 table; safe because no upload is in flight before the server accepts requests). nginx allows request bodies
 up to 25 MB.
+
+## Unread indicators (M07)
+
+Contract: `docs/api.md`, section M07. A read marker per user and chat stores the newest message id read; the
+unread count is the number of messages above it written by others, counted in SQL (capped at 100 through a
+`LIMIT` subquery on the `(chat, id)` index, so a never-opened 10,000-message room stays cheap). Because counts
+come from the database, messages sent while a user was offline appear on the next load (2.5.6). The marker
+lives on the membership row, so leaving or a ban drops it, and joining starts it at the newest message.
+
+Marking read is one `UPDATE ... SET marker = greatest(marker, least(:id, newest of this chat))`: forward
+only, never past the chat's own newest message (ids are one sequence for all chats), and no lock needed.
+The answer and an `unread` frame to all of the user's sockets carry the new count, so other tabs clear too.
+
+Frontend: `UnreadProvider` loads counts after every `ready`, adds one per `message_created` from others for
+chats not on screen, replaces a count on `unread`, and refetches after a delete in a chat with unread
+messages (only the server knows whether it was unread). `ChatView` marks its chat read up to the newest
+loaded message whenever that changes, but only while the tab is visible; a hidden tab counts like a closed one
+and marks read when it becomes visible again.
 
 ## Authentication (ADR 0002)
 
