@@ -115,3 +115,8 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   Frames over 64 KiB close it with 1009 (uvicorn `--ws-max-size 65536` plus an app check).
 - [routine] Setting `PRESENCE_AFK_SECONDS` (default 60); tests shorten `app.state.realtime.afk_seconds`.
 - [routine] `resolve_session` extracted from the `Auth` dependency, so HTTP and WebSocket share session rules.
+- [routine] Review of PR #6: round 1 MERGE with 7 non-blocking findings. Fixed three at once (a sign-out
+  racing the handshake could leave a socket of an ended session open, which M04 would send messages to;
+  no reconnect after 4403; reader errors logged). Round 2 MERGE with one more finding (cleanup skipped if
+  the re-check query fails), fixed too. The rest are in `docs/followups.md`.
+- [routine] CI caught a flaky UI test (socket looked up before the effect opened it); tests now wait for it.
