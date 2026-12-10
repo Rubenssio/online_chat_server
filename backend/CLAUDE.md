@@ -17,3 +17,10 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
 - Errors: never log secrets, tokens, passwords or cookies.
 - pyright runs in strict mode. Prefer precise types over `# pyright: ignore`; if one is needed, say why.
 - One uvicorn process only (ADR 0004). Do not add `--workers`.
+- WebSocket tests: open sockets with `tests.helpers.open_ws(app, client)` inside the test body. The httpx-ws
+  transport runs an anyio task group that must be entered and exited in the same task, so it cannot live
+  in a pytest fixture (teardown fails with "exit cancel scope in a different task").
+- Realtime hub (`app/realtime.py`): keep state changes and the frames they send synchronous (no `await`
+  between them); that is what keeps frame order consistent. Never `await` a client socket from a hub
+  method; queue with `Connection.send`.
+- Anything that ends a session must also call `app.state.realtime.end_sessions(...)` / `end_user(...)`.
