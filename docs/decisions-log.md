@@ -154,3 +154,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Review of PR #8: round 1 MERGE with 9 non-blocking findings; fixed 5 (lock on decline, invite
   username limit, invisible characters in names, two screen reader fixes). Round 2 MERGE. The rest are in
   `docs/followups.md`.
+- [routine] Released v0.4.0: PR #9 dev -> main, tag on the merge commit 55f1cf9.
