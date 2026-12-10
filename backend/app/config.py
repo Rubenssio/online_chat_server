@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     password_reset_ttl_minutes: int = 60
 
+    # Uploaded files (3.4): a directory on the local file system, a named volume in Compose (ADR 0005).
+    upload_dir: str = "/data/uploads"
+
     # A tab with no user activity for this long is idle; a user whose tabs are all idle is AFK (2.2.2).
     presence_afk_seconds: float = 60
 

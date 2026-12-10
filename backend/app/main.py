@@ -1,13 +1,36 @@
 """FastAPI application entry point. All HTTP routes live under /api (nginx proxies it unchanged)."""
 
-from fastapi import FastAPI
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
-from app.api import auth, contacts, dialogs, health, messages, rooms, sessions, ws
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from app.api import attachments, auth, contacts, dialogs, health, messages, rooms, sessions, ws
 from app.config import get_settings
+from app.db import get_sessionmaker
+from app.files import FileStore
 from app.mail import make_mailer
+from app.models import Attachment
 from app.ratelimit import RateLimiter
 from app.realtime import Realtime
 from app.security import SecurityHeadersMiddleware
+
+log = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    # Files left by a crash between storing and committing, or between a delete's commit and the file
+    # removal. Safe only before requests are served (no upload in flight).
+    files: FileStore = app.state.files
+    async with get_sessionmaker()() as db:
+        known = set(await db.scalars(select(Attachment.storage_key)))
+    removed = files.sweep_orphans(known)
+    if removed:
+        log.info("removed %d orphaned upload file(s)", removed)
+    yield
 
 
 def create_app() -> FastAPI:
@@ -17,11 +40,13 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=_lifespan,
     )
     # In-memory, per process (ADR 0004). A fresh app gets fresh state, which keeps tests independent.
     app.state.rate_limiter = RateLimiter()
     app.state.mailer = make_mailer(settings)
     app.state.realtime = Realtime(afk_seconds=settings.presence_afk_seconds)
+    app.state.files = FileStore(settings.upload_dir)
     app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
@@ -30,6 +55,7 @@ def create_app() -> FastAPI:
     app.include_router(messages.router, prefix="/api")
     app.include_router(contacts.router, prefix="/api")
     app.include_router(dialogs.router, prefix="/api")
+    app.include_router(attachments.router, prefix="/api")
     app.include_router(ws.router)
     return app
 

@@ -21,7 +21,8 @@ from sqlalchemy.orm import aliased
 
 from app.auth import Auth
 from app.db import get_session
-from app.models import Room, RoomBan, RoomInvitation, RoomMember, User, UserBan
+from app.files import FileStore
+from app.models import Attachment, Message, Room, RoomBan, RoomInvitation, RoomMember, User, UserBan
 from app.realtime import Realtime
 
 router = APIRouter(tags=["rooms"])
@@ -359,14 +360,25 @@ async def update_room(room_id: Id, body: RoomPatch, auth: Auth, db: Db, hub: Hub
 
 
 @router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
+async def delete_room(room_id: Id, auth: Auth, db: Db, hub: Hub, request: Request) -> None:
     access = await load_room(db, room_id, auth.user.id, lock=True)
     require_role(access, "owner")
     members = await member_ids(db, room_id)
     invitees = list(await db.scalars(select(RoomInvitation.user_id).where(RoomInvitation.room_id == room_id)))
-    # Memberships, bans and invitations go with it (ON DELETE CASCADE); messages and files will too.
+    # No new message can be added now (sends take FOR SHARE on the room row, we hold FOR UPDATE).
+    keys = list(
+        await db.scalars(
+            select(Attachment.storage_key)
+            .join(Message, Message.id == Attachment.message_id)
+            .where(Message.room_id == room_id)
+        )
+    )
+    # Memberships, bans, invitations, messages and attachment rows go with it (ON DELETE CASCADE).
     await db.execute(delete(Room).where(Room.id == room_id))
     await db.commit()
+    # Then the stored files (2.4.6). A crash here leaves orphans that the startup sweep removes.
+    files: FileStore = request.app.state.files
+    await files.delete(keys)
     _room_removed(hub, members, room_id, "deleted")
     _invitations_changed(hub, invitees)
 

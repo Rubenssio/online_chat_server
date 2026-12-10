@@ -6,6 +6,7 @@ Tests run against a real PostgreSQL database named after the app database plus `
 
 import asyncio
 import os
+import tempfile
 from collections.abc import AsyncIterator, Callable
 
 import pytest
@@ -31,6 +32,8 @@ TEST_DATABASE_URL = _test_database_url()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 # Capture mail in memory (app.state.mailer.outbox) instead of sending it over SMTP.
 os.environ["MAIL_BACKEND"] = "memory"
+# Uploaded files go to a throwaway directory, never to a real volume.
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="chat-uploads-")
 
 from email.message import EmailMessage  # noqa: E402
 

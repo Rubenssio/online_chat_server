@@ -333,9 +333,19 @@ async def test_2_5_3_reply_in_dialog_carries_quote(make_client: ClientFactory) -
     alice, bob = await befriended(make_client, "alice", "bob")
     original = await dm(alice, bob, "question")
     reply = await dm(bob, alice, "answer", reply_to_id=original["id"])
-    assert reply["reply_to"] == {"id": original["id"], "author": alice.ref, "text": "question"}
+    assert reply["reply_to"] == {
+        "id": original["id"],
+        "author": alice.ref,
+        "text": "question",
+        "attachment_name": None,
+    }
     again = await dm(bob, alice, "and more", reply_to_id=reply["id"])
-    assert again["reply_to"] == {"id": reply["id"], "author": bob.ref, "text": "answer"}
+    assert again["reply_to"] == {
+        "id": reply["id"],
+        "author": bob.ref,
+        "text": "answer",
+        "attachment_name": None,
+    }
 
     plain = expect(await post_dm(alice, bob.id, "no reply", reply_to_id=None), 201)
     assert plain["reply_to"] is None

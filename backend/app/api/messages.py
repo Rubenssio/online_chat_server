@@ -21,9 +21,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.api.attachments import (
+    Comment,
+    Files,
+    FormText,
+    ReplyTo,
+    UploadPart,
+    new_attachment,
+    store_upload,
+)
 from app.api.rooms import Db, Hub, Id, UserRef, load_room, member_ids, require_role
 from app.auth import Auth
-from app.models import Message, User
+from app.files import FileStore, clean_filename
+from app.models import Attachment, Message, User
 from app.realtime import Frame, Realtime
 
 router = APIRouter(tags=["messages"])
@@ -67,6 +77,16 @@ class ReplyRef(BaseModel):
     id: int
     author: UserRef | None
     text: str
+    attachment_name: str | None
+
+
+class AttachmentOut(BaseModel):
+    id: int
+    filename: str
+    size: int
+    content_type: str
+    is_image: bool
+    comment: str
 
 
 class MessageOut(BaseModel):
@@ -77,6 +97,7 @@ class MessageOut(BaseModel):
     created_at: datetime
     edited_at: datetime | None
     reply_to: ReplyRef | None
+    attachment: AttachmentOut | None
 
 
 class MessagePage(BaseModel):
@@ -84,20 +105,48 @@ class MessagePage(BaseModel):
     has_more: bool
 
 
-# (message, author name, reply id, reply text, reply author id, reply author name); outer joins, so the
-# last five can be None, which the stubs cannot express.
-MessageRows = Select[Message, str, int, str, int | None, str]
+# (message, author name, reply id, reply text, reply author id, reply author name, reply attachment name,
+# attachment); outer joins, so all but the first can be None, which the stubs cannot express.
+MessageRows = Select[Message, str, int, str, int | None, str, str, Attachment]
+_Row = tuple[
+    Message, str | None, int | None, str | None, int | None, str | None, str | None, Attachment | None
+]
 
 
 def _messages_select() -> MessageRows:
     author = aliased(User)
     reply = aliased(Message)
     reply_author = aliased(User)
+    reply_attachment = aliased(Attachment)
     return (
-        select(Message, author.username, reply.id, reply.text, reply.author_id, reply_author.username)
+        select(
+            Message,
+            author.username,
+            reply.id,
+            reply.text,
+            reply.author_id,
+            reply_author.username,
+            reply_attachment.filename,
+            Attachment,
+        )
         .outerjoin(author, author.id == Message.author_id)
         .outerjoin(reply, reply.id == Message.reply_to_id)
         .outerjoin(reply_author, reply_author.id == reply.author_id)
+        .outerjoin(reply_attachment, reply_attachment.message_id == reply.id)
+        .outerjoin(Attachment, Attachment.message_id == Message.id)
+    )
+
+
+def _attachment_out(a: Attachment | None) -> AttachmentOut | None:
+    if a is None:
+        return None
+    return AttachmentOut(
+        id=a.id,
+        filename=a.filename,
+        size=a.size,
+        content_type=a.content_type,
+        is_image=a.is_image,
+        comment=a.comment,
     )
 
 
@@ -108,9 +157,7 @@ def _user_ref(user_id: int | None, username: str | None) -> UserRef | None:
 
 
 async def _messages_out(db: AsyncSession, stmt: MessageRows) -> list[MessageOut]:
-    rows: list[tuple[Message, str | None, int | None, str | None, int | None, str | None]] = list(
-        (await db.execute(stmt)).all()
-    )
+    rows: list[_Row] = list((await db.execute(stmt)).all())
     return [
         MessageOut(
             id=m.id,
@@ -121,9 +168,24 @@ async def _messages_out(db: AsyncSession, stmt: MessageRows) -> list[MessageOut]
             edited_at=m.edited_at,
             reply_to=None
             if reply_id is None or reply_text is None
-            else ReplyRef(id=reply_id, author=_user_ref(reply_author_id, reply_author_name), text=reply_text),
+            else ReplyRef(
+                id=reply_id,
+                author=_user_ref(reply_author_id, reply_author_name),
+                text=reply_text,
+                attachment_name=reply_attachment_name,
+            ),
+            attachment=_attachment_out(attachment),
         )
-        for m, author_name, reply_id, reply_text, reply_author_id, reply_author_name in rows
+        for (
+            m,
+            author_name,
+            reply_id,
+            reply_text,
+            reply_author_id,
+            reply_author_name,
+            reply_attachment_name,
+            attachment,
+        ) in rows
     ]
 
 
@@ -157,10 +219,17 @@ async def check_reply(db: AsyncSession, chat: ColumnElement[bool], reply_to_id: 
         raise _error(status.HTTP_404_NOT_FOUND, "reply_not_found")
 
 
-async def insert_message(db: AsyncSession, message: Message) -> MessageOut:
-    """Add and commit; a reply target deleted in between (foreign key) is reported as reply_not_found."""
+async def insert_message(
+    db: AsyncSession, message: Message, attachment: Attachment | None = None
+) -> MessageOut:
+    """Add (with its attachment) and commit; a reply target deleted in between (foreign key) is reported as
+    reply_not_found."""
     db.add(message)
     try:
+        if attachment is not None:
+            await db.flush()
+            attachment.message_id = message.id
+            db.add(attachment)
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -187,6 +256,14 @@ async def page_of(db: AsyncSession, chat: ColumnElement[bool], before: int | Non
     items = items[:limit]
     items.reverse()
     return MessagePage(items=items, has_more=has_more)
+
+
+async def delete_message_row(db: AsyncSession, files: FileStore, message_id: int) -> None:
+    """Delete a message and commit, then its stored file (2.5.5). Replies keep existing (SET NULL)."""
+    keys = list(await db.scalars(select(Attachment.storage_key).where(Attachment.message_id == message_id)))
+    await db.execute(delete(Message).where(Message.id == message_id))
+    await db.commit()
+    await files.delete(keys)
 
 
 def message_frame(kind: str, out: MessageOut) -> Frame:
@@ -225,6 +302,38 @@ async def send_message(room_id: Id, body: MessageCreate, auth: Auth, db: Db, hub
     return out
 
 
+@router.post("/rooms/{room_id}/attachments", status_code=status.HTTP_201_CREATED)
+async def send_attachment(
+    room_id: Id,
+    file: UploadPart,
+    auth: Auth,
+    db: Db,
+    hub: Hub,
+    files: Files,
+    text: FormText = "",
+    comment: Comment = "",
+    reply_to_id: ReplyTo = None,
+) -> MessageOut:
+    me = auth.user.id
+    # Unlocked first, so a non-member's upload is refused before it is written to disk.
+    require_role(await load_room(db, room_id, me), "member")
+    stored = await store_upload(files, file)
+    try:
+        # Again under the shared room lock: a ban committed meanwhile wins (3.6).
+        require_role(await load_room(db, room_id, me, shared_lock=True), "member")
+        await check_reply(db, Message.room_id == room_id, reply_to_id)
+        out = await insert_message(
+            db,
+            Message(room_id=room_id, author_id=me, text=text, reply_to_id=reply_to_id),
+            new_attachment(stored, clean_filename(file.filename), comment),
+        )
+    except BaseException:
+        files.discard(stored.key)
+        raise
+    await _notify_members(db, hub, room_id, message_frame("message_created", out))
+    return out
+
+
 @router.patch("/rooms/{room_id}/messages/{message_id}")
 async def edit_message(
     room_id: Id, message_id: Id, body: MessageEdit, auth: Auth, db: Db, hub: Hub
@@ -241,16 +350,14 @@ async def edit_message(
 
 
 @router.delete("/rooms/{room_id}/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_message(room_id: Id, message_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
+async def delete_message(room_id: Id, message_id: Id, auth: Auth, db: Db, hub: Hub, files: Files) -> None:
     me = auth.user.id
     access = await load_room(db, room_id, me, shared_lock=True)
     require_role(access, "member")
     message = await get_message(db, Message.room_id == room_id, message_id)
     if message.author_id != me and access.role not in ("owner", "admin"):
         raise _error(status.HTTP_403_FORBIDDEN, "not_author")
-    # Replies to it keep existing; their reference is cleared (ON DELETE SET NULL).
-    await db.execute(delete(Message).where(Message.id == message_id))
-    await db.commit()
+    await delete_message_row(db, files, message_id)
     await _notify_members(
         db, hub, room_id, {"type": "message_deleted", "room_id": room_id, "message_id": message_id}
     )

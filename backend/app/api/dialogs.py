@@ -9,10 +9,19 @@ Frames go to both participants, each with `peer_id` from their own point of view
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, delete, false, func, or_, select
+from sqlalchemy import ColumnElement, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.attachments import (
+    Comment,
+    Files,
+    FormText,
+    ReplyTo,
+    UploadPart,
+    new_attachment,
+    store_upload,
+)
 from app.api.contacts import PairState, lock_pair, ordered, pair_state
 from app.api.messages import (
     Before,
@@ -23,6 +32,7 @@ from app.api.messages import (
     MessagePage,
     apply_edit,
     check_reply,
+    delete_message_row,
     get_message,
     insert_message,
     message_frame,
@@ -30,6 +40,7 @@ from app.api.messages import (
 )
 from app.api.rooms import Db, Hub, Id, UserRef
 from app.auth import Auth
+from app.files import clean_filename
 from app.models import Dialog, Friendship, Message, User, UserBan
 from app.realtime import Frame, Realtime
 
@@ -83,9 +94,13 @@ def _chat(dialog_id: int | None) -> ColumnElement[bool]:
     return false() if dialog_id is None else Message.dialog_id == dialog_id
 
 
-async def _writable(db: AsyncSession, me: int, peer_id: int) -> None:
-    """Take the shared pair lock, then require friends and no ban (2.3.5, 2.3.6)."""
-    await lock_pair(db, me, peer_id, shared=True)
+async def _writable(db: AsyncSession, me: int, peer_id: int, *, lock: bool = True) -> None:
+    """Take the shared pair lock, then require friends and no ban (2.3.5, 2.3.6).
+
+    `lock=False` is only for an early check before work that must not wait on the lock; repeat it locked.
+    """
+    if lock:
+        await lock_pair(db, me, peer_id, shared=True)
     state = await pair_state(db, me, peer_id)
     if state == "blocked":
         raise _error(status.HTTP_403_FORBIDDEN, "blocked")
@@ -193,6 +208,39 @@ async def send_dialog_message(user_id: Id, body: MessageCreate, auth: Auth, db: 
     return out
 
 
+@router.post("/dialogs/{user_id}/attachments", status_code=status.HTTP_201_CREATED)
+async def send_dialog_attachment(
+    user_id: Id,
+    file: UploadPart,
+    auth: Auth,
+    db: Db,
+    hub: Hub,
+    files: Files,
+    text: FormText = "",
+    comment: Comment = "",
+    reply_to_id: ReplyTo = None,
+) -> MessageOut:
+    me = auth.user.id
+    peer = await _peer(db, me, user_id)
+    # Unlocked first, so nothing is written to disk for a pair that may not talk.
+    await _writable(db, me, peer.id, lock=False)
+    stored = await store_upload(files, file)
+    try:
+        await _writable(db, me, peer.id)
+        dialog_id = await _get_or_create_dialog(db, me, peer.id)
+        await check_reply(db, Message.dialog_id == dialog_id, reply_to_id)
+        out = await insert_message(
+            db,
+            Message(dialog_id=dialog_id, author_id=me, text=text, reply_to_id=reply_to_id),
+            new_attachment(stored, clean_filename(file.filename), comment),
+        )
+    except BaseException:
+        files.discard(stored.key)
+        raise
+    _notify(hub, me, peer.id, message_frame("message_created", out))
+    return out
+
+
 async def _own_message(db: AsyncSession, me: int, peer_id: int, message_id: int) -> Message:
     await _writable(db, me, peer_id)
     message = await get_message(db, _chat(await _dialog_id(db, me, peer_id)), message_id)
@@ -214,11 +262,12 @@ async def edit_dialog_message(
 
 
 @router.delete("/dialogs/{user_id}/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_dialog_message(user_id: Id, message_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
+async def delete_dialog_message(
+    user_id: Id, message_id: Id, auth: Auth, db: Db, hub: Hub, files: Files
+) -> None:
     me = auth.user.id
     peer = await _peer(db, me, user_id)
     await _own_message(db, me, peer.id, message_id)
-    await db.execute(delete(Message).where(Message.id == message_id))
-    await db.commit()
+    await delete_message_row(db, files, message_id)
     frame: Frame = {"type": "message_deleted", "room_id": None, "message_id": message_id}
     _notify(hub, me, peer.id, frame)
