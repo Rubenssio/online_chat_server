@@ -121,3 +121,36 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   the re-check query fails), fixed too. The rest are in `docs/followups.md`.
 - [routine] CI caught a flaky UI test (socket looked up before the effect opened it); tests now wait for it.
 - [routine] Released v0.3.0: PR #7 dev -> main, tag on the merge commit ea073f3.
+
+## 2026-12-11 M03 rooms
+- [would-have-asked] Rooms contract (docs/api.md M03): roles `owner`/`admin`/`member`, the owner always has
+  an admin membership row; errors as stable codes; catalog paged with `limit`/`offset` and `total`.
+- [would-have-asked] Reading of 2.4.7 (ambiguous "owner may remove any admin"): admins may make admins,
+  remove admin status from anyone but the owner (also their own), and remove/ban plain members; only the
+  owner may remove or ban an admin. Options: admins ban admins too (then "owner may remove any admin" adds
+  nothing) or only the owner manages admins (contradicts "admins may remove admin status"). An admin can
+  still demote another admin and then ban them: two visible steps, logged in the ban list.
+- [would-have-asked] "Remove member" and "Ban" both record a ban (2.4.8 says removal is a ban); "Ban" also
+  works for non-members (for example a pending invitee) and deletes their invitation.
+- [would-have-asked] Private rooms answer 404 to non-members on every route, also to an invitee before
+  joining (the invitation shows name and description). Hides that a private room exists.
+- [would-have-asked] Any member of a private room may invite (2.4.9 says "users"); invitations only for
+  private rooms; a banned user cannot be invited. Accepting is `join`; declining deletes the invitation.
+- [would-have-asked] Only the owner edits name, description and visibility (Settings tab); 2.4.7 does not
+  give admins that power. Changing visibility keeps members.
+- [would-have-asked] Room names: 3-64 characters, unique case-insensitively, no control or invisible format
+  characters (look-alike names); description up to 500 characters. The requirements give no limits.
+- [would-have-asked] Consistency (3.6): every membership/role/ban/invitation change locks the room row
+  (`SELECT ... FOR UPDATE`) first. Options: unique constraints plus retries, or SERIALIZABLE transactions
+  (retry handling everywhere). The lock is simple and per room.
+- [would-have-asked] Realtime for rooms: refetch hints (`room_changed`, `room_removed`, `invitations_changed`)
+  sent after commit to the affected users, with no room data. Options: full room payloads in frames (would
+  need per-recipient authorization of the payload) or polling (slow, wasteful).
+- [routine] Layout: page in the centre, a right column with the rooms accordion (collapsed inside a room) and
+  the room's members below it (4.1.1). The full layout pass is M09. Inside a room, "Create room" is in the
+  collapsed accordion; the home page shows it open.
+- [routine] Member list presence is not an `aria-live` region (1000 members would make screen readers chatty);
+  the user's own status in the header is.
+- [routine] Review of PR #8: round 1 MERGE with 9 non-blocking findings; fixed 5 (lock on decline, invite
+  username limit, invisible characters in names, two screen reader fixes). Round 2 MERGE. The rest are in
+  `docs/followups.md`.

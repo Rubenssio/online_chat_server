@@ -29,3 +29,5 @@ Format: `- [Mxx] finding (source: PR #n)`.
   `KEY SHARE`); switch membership changes to `FOR NO KEY UPDATE` if it shows (source: PR #8).
 - [M09] Room view keeps the "you were removed" notice after an unban + rejoin from another tab, until the
   user navigates away (source: PR #8).
+- [M10] Test the 64-character limit on the invite username; consider allowing the emoji zero-width joiner
+  between two emoji in room names (Cf is rejected as a whole) (source: PR #8 round 2).
