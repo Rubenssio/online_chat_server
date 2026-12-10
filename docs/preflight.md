@@ -22,15 +22,15 @@ How to run it (builder):
 | 4 | PyPI: in `.local/preflight/py`, `uv init` and `uv add fastapi` succeed | PASS | `uv init` + `uv add fastapi` succeeded. |
 | 5 | Node: `node --version` is 22 or newer | PASS | v22.24.0, npm 10.9.9. |
 | 6 | npm: in `.local/preflight/js`, `npm init -y` and `npm install vite` succeed | PASS | `npm install vite` succeeded, 0 vulnerabilities. |
-| 7 | Docker: `docker compose` with a one-service file (nginx serving one HTML page) builds and starts | PENDING | |
-| 8 | Reach that page from a second container on the same compose network (HTTP 200) | PENDING | |
-| 9 | Reach that page from sandboxed Bash via a published port (record whether host localhost works) | PENDING | |
-| 10 | Playwright in Docker (`mcr.microsoft.com/playwright` image) opens the page and saves a screenshot | PENDING | |
-| 11 | Open the screenshot with the Read tool and describe what it shows | PENDING | |
-| 12 | Files written by containers on a bind mount are owned by the host user, not root | PENDING | |
-| 13 | `docker compose down -v` removes only our containers; the other containers on this machine still run | PENDING | |
-| 14 | Subagent: the `reviewer` agent can be spawned and returns a one-line answer | PENDING | |
-| 15 | WebSearch returns results for "FastAPI websockets documentation" | PENDING | |
+| 7 | Docker: `docker compose` with a one-service file (nginx serving one HTML page) builds and starts | PASS | Workaround: `docker` only works as a bare command (it is excluded from the sandbox). In a compound command (`cd x && docker ...`, pipes, `$(...)`) it runs sandboxed and gets `permission denied` on the socket. Run docker as a single command with absolute paths (`docker compose -f /abs/compose.yaml ...`). |
+| 8 | Reach that page from a second container on the same compose network (HTTP 200) | PASS | `docker run --rm --network ocs-preflight_default curlimages/curl` -> HTTP 200. |
+| 9 | Reach that page from sandboxed Bash via a published port (record whether host localhost works) | FAIL | Sandboxed curl to host `localhost:3099` -> exit 7 (connection refused), as CLAUDE.md predicts. Workaround: reach services from a container on the compose network (check 8). |
+| 10 | Playwright in Docker (`mcr.microsoft.com/playwright` image) opens the page and saves a screenshot | PASS | `mcr.microsoft.com/playwright:v1.49.0-noble` + `npx -y playwright@1.49.0 screenshot`. The `playwright/python` image did not ship the Python package; use the Node image or install the package. |
+| 11 | Open the screenshot with the Read tool and describe what it shows | PASS | White page, bold heading "Preflight OK", line below: "Served by nginx in Docker." |
+| 12 | Files written by containers on a bind mount are owned by the host user, not root | PASS | With `--user 1000:1000` the screenshot is owned by 1000:1000 (ruben). Literal uid needed: `$(id -u)` makes the command compound (see check 7). |
+| 13 | `docker compose down -v` removes only our containers; the other containers on this machine still run | PASS | Removed only `ocs-preflight-web-1` and its network; the 4 `exercises-*` containers still run. |
+| 14 | Subagent: the `reviewer` agent can be spawned and returns a one-line answer | PASS | Replied "reviewer agent OK chore/p00-preflight". |
+| 15 | WebSearch returns results for "FastAPI websockets documentation" | PASS | Top result: fastapi.tiangolo.com/advanced/websockets/. |
 | 16 | `gh pr review <n> --comment` posts a comment on the draft PR | PENDING | |
 | 17 | Mark the PR ready and merge it with `gh pr merge --merge --delete-branch` | PENDING | |
 | 18 | Push a tag `preflight-ok` on the merge commit | PENDING | |
