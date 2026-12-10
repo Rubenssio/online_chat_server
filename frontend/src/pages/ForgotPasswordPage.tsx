@@ -40,7 +40,7 @@ export function ForgotPasswordPage() {
             If an account exists for {email.trim()}, we sent it a link to reset the password. The link
             works once, for one hour.
             {sent.mailbox && (
-              <Typography component="p" sx={{ mt: 1 }}>
+              <Typography component="p" variant="body2" sx={{ mt: 1 }}>
                 Development setup: mail is not delivered to real inboxes. Open the Mailpit inbox at{" "}
                 <Link href={sent.mailbox} target="_blank" rel="noreferrer">
                   {sent.mailbox}
