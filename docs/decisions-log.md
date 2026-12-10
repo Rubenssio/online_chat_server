@@ -29,3 +29,23 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   Python image lacked the package.
 - [routine] Results of checks 17-18 and the Result line are recorded on `dev` after the merge, since they
   can only be known after it.
+
+## 2026-12-10 M00 foundation
+- [routine] Backend Docker image has two targets: `runtime` (compose) and `dev` (adds lint/test tools,
+  used by the `backend-test` compose service under the `test` profile). The venv lives in `/opt/venv` so a
+  bind mount of `backend/` does not hide it.
+- [routine] Tests use a real PostgreSQL database `<db>_test`, created by `tests/conftest.py`; no SQLite.
+- [routine] Backend applies migrations on start (`alembic upgrade head` before uvicorn).
+- [routine] Pre-commit uses only local `language: system` hooks that call the tools pinned in `uv.lock`
+  and `package-lock.json`. Hooks are not installed into `.git/hooks`, because pre-commit's cache dir
+  (`~/.cache/pre-commit`) is outside the sandbox; CI runs the same command.
+- [routine] Frontend lint is ESLint (typescript-eslint strict + react-hooks). CLAUDE.md names no JS linter.
+- [routine] nginx hides the backend's copies of the security headers it sets itself, to avoid duplicates.
+- [would-have-asked] uvicorn runs with `--proxy-headers --forwarded-allow-ips='*'` so client IPs (needed
+  for the sessions list, 2.2.4) come from nginx's `X-Forwarded-For`. Safe only because the backend port is
+  not published and nginx overwrites the header with `$remote_addr` instead of appending (review of PR #2
+  caught the append, which let clients spoof their IP). Options were a fixed nginx IP (not stable in
+  compose) or no proxy headers (wrong IPs).
+- [routine] Mailpit UI is published on 127.0.0.1 only, since it shows password-reset mail.
+- [routine] Image pins: postgres:17-alpine, nginx:1.27-alpine, node:22-alpine, python:3.13-slim,
+  axllent/mailpit:v1.27, uv 0.11.
