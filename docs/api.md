@@ -85,3 +85,59 @@ the cookie. `404 session_not_found` if it does not exist or belongs to another u
 A session expires 30 days after it was last used (`SESSION_TTL_DAYS`). There is no inactivity logout
 shorter than that (3.5). For `remember=true` sessions the cookie is re-sent with a fresh `Max-Age` when the
 server refreshes the last-used time (at most once a minute), so the browser's expiry slides too.
+
+## M02 Realtime and presence (WebSocket)
+
+One WebSocket per browser tab at `/ws` (same origin as the UI; nginx proxies it). All frames are JSON text
+objects with a `"type"` field. Unknown fields are ignored.
+
+### Handshake
+- Auth: the `chat_session` cookie, checked the same way as for HTTP (missing, unknown or expired session
+  fails). Opening a socket counts as using the session (refreshes its last-used time).
+- Origin: browsers always send `Origin` on WebSocket handshakes and do not apply CORS to them, so the server
+  checks it (cross-site WebSocket hijacking). Allowed: no `Origin` header at all (non-browser clients),
+  an `Origin` whose host and port equal the request's `Host` header, or the origin of `PUBLIC_URL`.
+- Failures: the server accepts the socket, sends nothing, and closes it at once with
+  `4403` (origin not allowed; checked first) or `4401` (not authenticated).
+- On success the first frame is `ready` (below).
+
+### Close codes sent by the server
+| Code | Meaning |
+|---|---|
+| `4401` | Not authenticated, or the session ended: signed out, revoked on the sessions screen, or all sessions ended by a password reset. The client should treat the user as signed out and not reconnect. |
+| `4403` | `Origin` not allowed. |
+| `1009` | A frame larger than 64 KiB. |
+
+When a session ends (`POST /api/auth/logout`, `DELETE /api/sessions/{id}`, `POST /api/auth/password/reset`),
+every open socket of that session (or, for a reset, of that user) is closed with `4401` before the HTTP
+response is sent. Sockets of other sessions are not affected.
+
+### Client -> server
+| Frame | Meaning |
+|---|---|
+| `{"type": "activity"}` | The user interacted with this tab (pointer, key, wheel, touch, focus). Clients send it on interaction, at most once every 5 seconds per tab. |
+| `{"type": "ping"}` | Answered with `{"type": "pong"}`. |
+
+Anything else (not JSON, not an object, unknown `type`) is answered with
+`{"type": "error", "detail": "bad_message"}`; the socket stays open.
+
+### Server -> client
+- `{"type": "ready", "user_id": int, "presence": [{"user_id": int, "status": "online" | "afk"}, ...]}`:
+  first frame after a successful handshake. `user_id` is the signed-in user. `presence` lists every user
+  who is not offline at that moment, the user themself included (so it is never empty). A user not in the
+  list is offline.
+- `{"type": "presence", "user_id": int, "status": "online" | "afk" | "offline"}`: a user's status changed.
+  Sent to every open socket of every signed-in user (the user's own other tabs included), only when the
+  status actually changes. The socket whose opening caused a change does not get this frame; its `ready`
+  already shows the new state.
+
+### Presence rules (2.2.1-2.2.3)
+- A socket (tab) is *active* when it opened or sent `activity` within the last `PRESENCE_AFK_SECONDS`
+  (setting, default 60); otherwise it is *idle*.
+- A user is `online` if at least one of their sockets is active, `afk` if they have sockets and all are
+  idle, `offline` if they have no open socket.
+- The change to `afk` is sent within 1 second after the last active socket crosses the limit. `activity` on
+  any socket of an `afk` user makes them `online` at once. Closing the last socket makes them `offline` at
+  once. A socket that dies without closing is detected by protocol pings within about 40 seconds.
+- Presence is visible to every signed-in user: it is shown in room member lists and contact lists, and
+  public rooms already show their members to anyone.

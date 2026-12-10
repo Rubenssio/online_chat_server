@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,7 +54,11 @@ async def list_sessions(auth: Auth, db: Db) -> list[SessionOut]:
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_session(
-    session_id: Annotated[int, Path(ge=1, le=2**63 - 1)], auth: Auth, response: Response, db: Db
+    session_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    auth: Auth,
+    request: Request,
+    response: Response,
+    db: Db,
 ) -> None:
     deleted = await db.scalar(
         delete(UserSession)
@@ -64,5 +68,7 @@ async def revoke_session(
     if deleted is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "session_not_found")
     await db.commit()
+    # Its open tabs end too (close code 4401), so a revoked browser notices without a reload.
+    await request.app.state.realtime.end_sessions({session_id})
     if session_id == auth.session.id:
         clear_cookie(response)

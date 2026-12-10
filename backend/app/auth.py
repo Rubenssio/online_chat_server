@@ -107,12 +107,15 @@ class CurrentAuth:
     session: UserSession
 
 
-async def get_current_auth(
-    request: Request, response: Response, db: Annotated[AsyncSession, Depends(get_session)]
-) -> CurrentAuth:
-    token = request.cookies.get(COOKIE_NAME)
+async def resolve_session(db: AsyncSession, token: str | None) -> tuple[CurrentAuth, bool] | None:
+    """Look up a session by its cookie token and count this as a use of it.
+
+    Returns None for a missing, unknown or expired token. The flag says whether the last-used time was
+    refreshed (then a persistent cookie should be re-sent). Used by HTTP requests and the WebSocket.
+    Always ends the transaction, so the caller holds no database connection afterwards.
+    """
     if not token:
-        raise _unauthenticated()
+        return None
     row = (
         await db.execute(
             select(UserSession, User)
@@ -121,21 +124,33 @@ async def get_current_auth(
         )
     ).one_or_none()
     if row is None:
-        raise _unauthenticated()
+        await db.commit()
+        return None
     session, user = row
-    settings = get_settings()
     now = now_utc()
-    if session_expired(session, settings, now):
+    if session_expired(session, get_settings(), now):
         await db.delete(session)
         await db.commit()
-        raise _unauthenticated()
-    if now - session.last_seen_at >= LAST_SEEN_RESOLUTION:
+        return None
+    refreshed = now - session.last_seen_at >= LAST_SEEN_RESOLUTION
+    if refreshed:
         session.last_seen_at = now
-        await db.commit()
-        if session.persistent:
-            # Slide the browser's expiry along with the server's, so active users stay signed in (3.5).
-            _set_cookie(response, token, persistent=True)
-    return CurrentAuth(user=user, session=session)
+    await db.commit()
+    return CurrentAuth(user=user, session=session), refreshed
+
+
+async def get_current_auth(
+    request: Request, response: Response, db: Annotated[AsyncSession, Depends(get_session)]
+) -> CurrentAuth:
+    token = request.cookies.get(COOKIE_NAME)
+    resolved = await resolve_session(db, token)
+    if resolved is None:
+        raise _unauthenticated()
+    auth, refreshed = resolved
+    if refreshed and token and auth.session.persistent:
+        # Slide the browser's expiry along with the server's, so active users stay signed in (3.5).
+        _set_cookie(response, token, persistent=True)
+    return auth
 
 
 def _unauthenticated() -> HTTPException:
