@@ -1,4 +1,5 @@
-// Room messages API (contract: docs/api.md, section M04): types, runtime guards and call wrappers.
+// Messages API for rooms and personal dialogs (contract: docs/api.md, sections M04 and M05): types,
+// runtime guards and call wrappers. Both kinds of chat share one model (2.5.1); only the path differs.
 import { apiRequest } from "./client";
 import type { UserRef } from "./rooms";
 
@@ -8,7 +9,8 @@ export const MAX_MESSAGE_BYTES = 3072;
 export type ReplyRef = { id: number; author: UserRef | null; text: string };
 export type Message = {
   id: number;
-  room_id: number;
+  /** null for a dialog message. */
+  room_id: number | null;
   author: UserRef | null;
   text: string;
   created_at: string;
@@ -31,7 +33,7 @@ export function isMessage(value: unknown): value is Message {
   return (
     isRecord(value) &&
     typeof value.id === "number" &&
-    typeof value.room_id === "number" &&
+    (value.room_id === null || typeof value.room_id === "number") &&
     isUserRefOrNull(value.author) &&
     typeof value.text === "string" &&
     typeof value.created_at === "string" &&
@@ -56,15 +58,22 @@ async function typed<T>(promise: Promise<unknown>, guard: (value: unknown) => va
   return body;
 }
 
+/** A room, or the personal dialog with another user (the peer). */
+export type ChatTarget = { kind: "room"; roomId: number } | { kind: "dialog"; peerId: number };
+
+function base(target: ChatTarget): string {
+  return target.kind === "room" ? `/api/rooms/${target.roomId}/messages` : `/api/dialogs/${target.peerId}/messages`;
+}
+
 export const messagesApi = {
-  page: (roomId: number, before?: number, limit = 50) => {
+  page: (target: ChatTarget, before?: number, limit = 50) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (before !== undefined) params.set("before", String(before));
-    return typed(apiRequest("GET", `/api/rooms/${roomId}/messages?${params.toString()}`), isMessagePage);
+    return typed(apiRequest("GET", `${base(target)}?${params.toString()}`), isMessagePage);
   },
-  send: (roomId: number, text: string, replyToId: number | null) =>
-    typed(apiRequest("POST", `/api/rooms/${roomId}/messages`, { text, reply_to_id: replyToId }), isMessage),
-  edit: (roomId: number, id: number, text: string) =>
-    typed(apiRequest("PATCH", `/api/rooms/${roomId}/messages/${id}`, { text }), isMessage),
-  remove: (roomId: number, id: number) => apiRequest("DELETE", `/api/rooms/${roomId}/messages/${id}`),
+  send: (target: ChatTarget, text: string, replyToId: number | null) =>
+    typed(apiRequest("POST", base(target), { text, reply_to_id: replyToId }), isMessage),
+  edit: (target: ChatTarget, id: number, text: string) =>
+    typed(apiRequest("PATCH", `${base(target)}/${id}`, { text }), isMessage),
+  remove: (target: ChatTarget, id: number) => apiRequest("DELETE", `${base(target)}/${id}`),
 };

@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Alert, Box, Button, Paper, Typography } from "@mui/material";
 
-import type { Message } from "../api/messages";
+import type { ChatTarget, Message } from "../api/messages";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useRealtime } from "../realtime/RealtimeContext";
 import { MessageComposer } from "./MessageComposer";
 import { MessageItem } from "./MessageItem";
-import { useRoomMessages } from "./useRoomMessages";
+import { frameIsFor, useChatMessages } from "./useChatMessages";
 
 /** Within this many pixels of the bottom counts as "at the bottom" (autoscroll stays on). */
 const BOTTOM_SLACK_PX = 48;
@@ -23,14 +23,23 @@ const VISUALLY_HIDDEN = {
   whiteSpace: "nowrap",
 } as const;
 
-type Props = { roomId: number; meId: number; canModerate: boolean };
+type Props = {
+  target: ChatTarget;
+  meId: number;
+  /** Room admins may delete any message; dialogs have no admins. */
+  canModerate: boolean;
+  /** When set, the chat is read-only (a frozen dialog, 2.3.5): this text replaces the composer. */
+  readOnlyNotice?: string | null;
+};
 
 /**
- * The message area of a room (2.5, 4.2, 4.3): history with infinite scroll upwards, autoscroll only while
- * the reader is at the bottom, and the composer at the bottom.
+ * The message area of a room or a personal dialog (2.5, 4.2, 4.3): history with infinite scroll upwards,
+ * autoscroll only while the reader is at the bottom, and the composer at the bottom.
  */
-export function RoomChat({ roomId, meId, canModerate }: Props) {
-  const chat = useRoomMessages(roomId);
+export function ChatView({ target: requested, meId, canModerate, readOnlyNotice = null }: Props) {
+  const chat = useChatMessages(requested);
+  const { target } = chat;
+  const readOnly = readOnlyNotice !== null;
   const { messages, hasMore, loadingOlder, loadOlder } = chat;
   const { subscribe } = useRealtime();
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -65,12 +74,12 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
   useEffect(
     () =>
       subscribe((frame) => {
-        if (frame.type === "message_created" && frame.message.room_id === roomId && frame.message.author?.id !== meId) {
+        if (frame.type === "message_created" && frameIsFor(frame, target) && frame.message.author?.id !== meId) {
           const text = `${frame.message.author?.username ?? "deleted user"}: ${frame.message.text}`;
           setAnnouncement((previous) => ({ seq: previous.seq + 1, text }));
         }
       }),
-    [subscribe, roomId, meId],
+    [subscribe, target, meId],
   );
 
   function onScroll() {
@@ -127,7 +136,7 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
         )}
         {!hasMore && messages.length > 0 && (
           <Typography variant="caption" color="text.secondary" component="p" sx={{ textAlign: "center", my: 1 }}>
-            Beginning of the room history
+            {target.kind === "room" ? "Beginning of the room history" : "Beginning of the conversation"}
           </Typography>
         )}
         {chat.loading ? (
@@ -154,6 +163,7 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
               message={message}
               meId={meId}
               canModerate={canModerate}
+              readOnly={readOnly}
               editing={editingId === message.id}
               onReply={setReplyTo}
               onStartEdit={(m) => setEditingId(m.id)}
@@ -177,7 +187,13 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
       <Box role="status" aria-live="polite" sx={VISUALLY_HIDDEN}>
         <span key={announcement.seq}>{announcement.text}</span>
       </Box>
-      <MessageComposer replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+      {readOnly ? (
+        <Alert severity="info" sx={{ m: 1 }}>
+          {readOnlyNotice}
+        </Alert>
+      ) : (
+        <MessageComposer replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+      )}
       <ConfirmDialog
         open={deleting !== null}
         title="Delete message?"

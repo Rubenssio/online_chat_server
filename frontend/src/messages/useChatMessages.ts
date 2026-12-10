@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../api/client";
-import { messagesApi, type Message } from "../api/messages";
+import { messagesApi, type ChatTarget, type Message } from "../api/messages";
+import type { ServerFrame } from "../realtime/protocol";
 import { useRealtime } from "../realtime/RealtimeContext";
 
 const PAGE_SIZE = 50;
@@ -27,7 +28,22 @@ function updateQuotes(messages: Message[], id: number, replacement: Message | nu
   });
 }
 
-export type RoomMessages = {
+/** Whether a message frame belongs to this chat (dialog frames carry the peer; room frames do not). */
+export function frameIsFor(frame: ServerFrame, target: ChatTarget): boolean {
+  if (frame.type === "message_created" || frame.type === "message_updated") {
+    return target.kind === "room"
+      ? frame.peer_id === null && frame.message.room_id === target.roomId
+      : frame.peer_id === target.peerId;
+  }
+  if (frame.type === "message_deleted") {
+    return target.kind === "room" ? frame.room_id === target.roomId : frame.peer_id === target.peerId;
+  }
+  return false;
+}
+
+export type ChatMessages = {
+  /** The chat, as a stable object (safe in effect dependencies). */
+  target: ChatTarget;
   messages: Message[];
   hasMore: boolean;
   loading: boolean;
@@ -40,12 +56,19 @@ export type RoomMessages = {
 };
 
 /**
- * History and live messages of one room (2.5.6, 4.2). Loads the newest page, pages backwards on demand,
+ * History and live messages of one chat, a room or a dialog (2.5.1, 2.5.6, 4.2). Loads the newest page, pages backwards on demand,
  * applies `message_*` frames, and reloads the newest page after every reconnect (`ready`), because frames
  * sent while the socket was down are lost.
  */
-export function useRoomMessages(roomId: number): RoomMessages {
+export function useChatMessages(chat: ChatTarget): ChatMessages {
   const { subscribe } = useRealtime();
+  // A stable object per chat, so callbacks and effects re-run only when the chat changes.
+  const kind = chat.kind;
+  const chatId = chat.kind === "room" ? chat.roomId : chat.peerId;
+  const target = useMemo<ChatTarget>(
+    () => (kind === "room" ? { kind, roomId: chatId } : { kind, peerId: chatId }),
+    [kind, chatId],
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -59,7 +82,9 @@ export function useRoomMessages(roomId: number): RoomMessages {
   const loadNewest = useCallback(async () => {
     generation.current += 1;
     try {
-      const page = await messagesApi.page(roomId, undefined, PAGE_SIZE);
+      const page = await messagesApi.page(target, undefined, PAGE_SIZE);
+      // Again when applying: an older page requested while this reload was in flight is stale too.
+      generation.current += 1;
       const first = page.items[0]?.id ?? null;
       // Keep only messages newer than the page (frames that raced the request); older pages are dropped,
       // since they may have missed edits and deletions while the socket was down.
@@ -78,7 +103,7 @@ export function useRoomMessages(roomId: number): RoomMessages {
     } finally {
       setLoading(false);
     }
-  }, [roomId]);
+  }, [target]);
 
   const loadOlder = useCallback(async () => {
     const before = oldestId.current;
@@ -87,7 +112,7 @@ export function useRoomMessages(roomId: number): RoomMessages {
     setLoadingOlder(true);
     const started = generation.current;
     try {
-      const page = await messagesApi.page(roomId, before, PAGE_SIZE);
+      const page = await messagesApi.page(target, before, PAGE_SIZE);
       if (generation.current !== started) return; // the list was reloaded meanwhile; this page would leave a gap
       oldestId.current = page.items[0]?.id ?? before;
       setMessages((current) => mergeMessages(current, page.items));
@@ -98,7 +123,7 @@ export function useRoomMessages(roomId: number): RoomMessages {
       olderInFlight.current = false;
       setLoadingOlder(false);
     }
-  }, [roomId]);
+  }, [target]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch; state changes after the request
@@ -106,43 +131,45 @@ export function useRoomMessages(roomId: number): RoomMessages {
     return subscribe((frame) => {
       if (frame.type === "ready") {
         void loadNewest();
-      } else if (frame.type === "message_created" && frame.message.room_id === roomId) {
+      } else if (!frameIsFor(frame, target)) {
+        return;
+      } else if (frame.type === "message_created") {
         const message = frame.message;
         setMessages((current) => mergeMessages(current, [message]));
-      } else if (frame.type === "message_updated" && frame.message.room_id === roomId) {
+      } else if (frame.type === "message_updated") {
         const message = frame.message;
         setMessages((current) => updateQuotes(replaceLoaded(current, message), message.id, message));
-      } else if (frame.type === "message_deleted" && frame.room_id === roomId) {
+      } else if (frame.type === "message_deleted") {
         const id = frame.message_id;
         setMessages((current) => updateQuotes(current.filter((m) => m.id !== id), id, null));
       }
     });
-  }, [roomId, loadNewest, subscribe]);
+  }, [target, loadNewest, subscribe]);
 
   const send = useCallback(
     async (text: string, replyToId: number | null) => {
-      const message = await messagesApi.send(roomId, text, replyToId);
+      const message = await messagesApi.send(target, text, replyToId);
       setMessages((current) => mergeMessages(current, [message]));
       return message;
     },
-    [roomId],
+    [target],
   );
 
   const edit = useCallback(
     async (id: number, text: string) => {
-      const message = await messagesApi.edit(roomId, id, text);
+      const message = await messagesApi.edit(target, id, text);
       setMessages((current) => updateQuotes(replaceLoaded(current, message), id, message));
     },
-    [roomId],
+    [target],
   );
 
   const remove = useCallback(
     async (id: number) => {
-      await messagesApi.remove(roomId, id);
+      await messagesApi.remove(target, id);
       setMessages((current) => updateQuotes(current.filter((m) => m.id !== id), id, null));
     },
-    [roomId],
+    [target],
   );
 
-  return { messages, hasMore, loading, loadingOlder, error, loadOlder, send, edit, remove };
+  return { target, messages, hasMore, loading, loadingOlder, error, loadOlder, send, edit, remove };
 }
