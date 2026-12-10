@@ -35,3 +35,5 @@ Format: `- [Mxx] finding (source: PR #n)`.
   up loses their place; consider fetching only what changed (source: PR #10).
 - [M09] Room chat: a message deleted while the post-reconnect reload is in flight can reappear until the next
   reload (source: PR #10).
+- [M05] `useRoomMessages`: an older-page load that starts while a newest-page reload is in flight can still be
+  accepted; bump the generation again when the reload applies its result (source: PR #10 round 2).

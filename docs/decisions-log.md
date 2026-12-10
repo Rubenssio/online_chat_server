@@ -184,3 +184,7 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Screen readers: incoming messages from others are announced in a separate polite live region; the
   list itself is not live, so loading history does not read 50 messages aloud.
 - [routine] Room access helpers in `rooms.py` became public (`load_room`, `require_role`, `member_ids`) for reuse.
+- [routine] Review of PR #10: round 1 MERGE with 6 non-blocking findings; fixed 5 (gap when an older page
+  raced a reconnect reload, edits of unloaded messages inserted out of place, repeated text not re-announced,
+  `edited_at` from the app clock, stale traceability rows). Round 2 MERGE with one more race note. The rest
+  are in `docs/followups.md`.

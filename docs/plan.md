@@ -23,8 +23,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M03 Rooms (v0.4.0). 2.4.1-2.4.9, 4.5. Create, public catalog with search, join/leave, private rooms
   and invitations, owner/admin roles, bans, Manage Room modal.
   Done 2026-12-11: PR #8; 335 backend + 56 UI tests, e2e with two browsers through nginx (13 checks).
-- [ ] M04 Room messaging (v0.5.0). 2.5.2-2.5.6, 3.2, 3.3, 4.2, 4.3. Send/receive, multiline, emoji, 3 KB
+- [x] M04 Room messaging (v0.5.0). 2.5.2-2.5.6, 3.2, 3.3, 4.2, 4.3. Send/receive, multiline, emoji, 3 KB
   limit, replies, edit with indicator, delete, keyset-paginated history with infinite scroll, autoscroll rules.
+  Done 2026-12-11: PR #10; 454 backend + 70 UI tests, e2e with two browsers through nginx (14 checks, 69 ms delivery).
 - [ ] M05 Contacts and personal dialogs (v0.6.0). 2.3.1-2.3.6, 2.5.1. Friend requests, confirmation,
   removal, user-to-user ban with frozen history, personal chats on the same chat model.
 - [ ] M06 Attachments (v0.7.0). 2.6.1-2.6.5, 3.4. Upload button and paste, 20 MB / 3 MB limits, original
