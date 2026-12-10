@@ -604,7 +604,8 @@ Effects, all in one transaction:
 - **Contacts**: friendships, friend requests (both directions) and user bans (both directions) are removed.
   **Personal dialogs** of the user are deleted with all their messages, attachments and stored files (a
   dialog has exactly two participants and cannot outlive one of them). Each other user affected by any of these
-  gets `contacts_changed`.
+  gets `contacts_changed` (no `message_deleted` frames for the dialog's messages: the client refetches).
+- Stored files are removed before the `204` is sent. An invitation the user sent stays usable by its invitee.
 - Afterwards the user's id answers like an unknown user: `GET /api/dialogs/{id}` and friend requests by the old
   username give `404 user_not_found`, and the user is no longer listed among any room's members.
 

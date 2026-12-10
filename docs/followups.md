@@ -23,8 +23,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
   last-used update (HTTP and WS); treat as unauthenticated (source: PR #6).
 - [M03/M05] Presence is broadcast to every signed-in user (logged decision); revisit if rooms or contacts
   need presence to be private (source: PR #6).
-- [M08] Test the room-lock guarantee directly (a join and a ban sent at the same moment); 3.6 audit
-  (source: PR #8).
 - [M04] Room row lock (`FOR UPDATE`) will briefly block message inserts that reference the room (FK
   `KEY SHARE`); switch membership changes to `FOR NO KEY UPDATE` if it shows (source: PR #8).
 - [M09] Room view keeps the "you were removed" notice after an unban + rejoin from another tab, until the
@@ -37,10 +35,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
   reload (source: PR #10).
 - [M05] `useRoomMessages`: an older-page load that starts while a newest-page reload is in flight can still be
   accepted; bump the generation again when the reload applies its result (source: PR #10 round 2).
-- [M08] Room invitation "blocked" check (invitee banned the inviter) runs without the pair lock; an invite
-  racing a ban can still commit (source: PR #12).
-- [M08] A dialog send whose peer account is deleted mid-request reports `reply_not_found` (foreign key error
-  mapped by `insert_message`); map by constraint name once account deletion lands (source: PR #12).
 - [M10] `_error` helper is repeated in contacts, dialogs, messages and rooms modules (source: PR #12).
 - [M07] Sidebar dialog list is not refetched for messages from already listed peers, so `last_message_id` and
   the "Other dialogs" order go stale until a reconnect or contact change; update from the frame when unread
@@ -49,8 +43,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
   finishes after the request is gone) (source: PR #14).
 - [M10] No rate limit or per-user quota on uploads; the multipart body (up to 25 MB) is spooled before the
   auth check runs (source: PR #14).
-- [M08] Test a ban or room deletion landing between the upload's unlocked pre-check and its locked re-check:
-  refused, no file left (source: PR #14).
 - [M09] Downloads through nginx carry two CSP headers (nginx's and the backend's stricter one); browsers
   enforce both. Note it in frontend/CLAUDE.md or hide the backend's in the `/api/` location (source: PR #14).
 - [M09] Pasting several files attaches only the first, silently; say so in the UI (source: PR #14).
@@ -60,8 +52,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
   the response is undercounted until the next reconnect (millisecond window) (source: PR #16).
 - [M10] Unread: another tab can briefly show 0 when a read's count is computed just before a new message commits
   but its `unread` frame arrives after that message's frame; only when no visible tab shows that chat
-  (source: PR #16).
-- [M08] Test the read-marker migration data step (existing memberships and dialogs start at the newest message)
   (source: PR #16).
 - [M10] `unread.py` raises `HTTPException` directly instead of an `_error` helper; fold into the shared helper
   (source: PR #16).
