@@ -1,6 +1,6 @@
 # Architecture
 
-Status: M04 (room messaging). Sections marked *planned* describe what later milestones add.
+Status: M05 (contacts and personal dialogs). Sections marked *planned* describe what later milestones add.
 
 ## Overview
 
@@ -41,6 +41,9 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/realtime.py` the realtime hub: open sockets and presence (`app.state.realtime`).
 - `app/api/rooms.py` rooms, membership, moderation and invitations; authorization next to each route.
 - `app/api/messages.py` room messages: history, send, reply, edit, delete; reuses the room access checks.
+  Its chat-independent helpers (paging, reply check, lookup, edit) also serve dialogs.
+- `app/api/contacts.py` friends, friend requests, user bans, and the per-pair lock.
+- `app/api/dialogs.py` personal dialogs on the same message model.
 - `app/api/ws.py` the `/ws` endpoint: Origin and cookie check, then one reader and one writer task per socket.
 - HTTP contract: `docs/api.md`.
 - `alembic/` migrations.
@@ -62,12 +65,20 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - Everything hanging off a room cascades on delete in the database (`ON DELETE CASCADE`), so deleting a room
   is one statement.
 
-- `messages`: `room_id` (cascade with the room), `author_id` (set null when the account goes, 2.1.5), `text`
+- `messages`: `room_id` (cascade with the room) or `dialog_id` (cascade with the dialog), exactly one of the
+  two (check constraint `ck_messages_one_chat`); `author_id` (set null when the account goes, 2.1.5), `text`
   (3 KB UTF-8 limit checked by the API), `reply_to_id` (self reference, set null when the original is
-  deleted), `created_at`, `edited_at`. Index `(room_id, id)` serves keyset paging; id order is
-  chronological order.
+  deleted), `created_at`, `edited_at`. Indexes `(room_id, id)` and `(dialog_id, id)` serve keyset paging; id
+  order is chronological order.
 
-*Planned* (M05 onwards): friendships, user bans, dialogs, attachments, read markers.
+- `friend_requests` (from, to) with optional `text`; at most one pending per pair (a mutual request becomes a
+  friendship at once).
+- `friendships` and `dialogs`: one row per pair, smaller user id first (`user_a_id < user_b_id`, check
+  constraint), so a pair has exactly one row whichever side asks. A dialog row is created by the first message.
+- `user_bans` (banner, banned): one-directional; the pair is blocked if either row exists.
+- Rows of a user cascade when the account goes (the M08 account-deletion audit revisits dialogs).
+
+*Planned* (M06 onwards): attachments, read markers.
 
 ## Rooms (M03)
 
@@ -91,6 +102,23 @@ to the sockets of the room's members as of that moment. Unlike room hints these 
 is safe because the recipient list is computed after the commit from the membership table. The frontend
 places messages by id, and reloads the newest page after every reconnect (frames sent while the socket was
 down are lost). Offline users read what they missed from history when they next open the room (2.5.6).
+
+## Contacts and dialogs (M05)
+
+Contract: `docs/api.md`, section M05. A dialog is the same chat as a room with two fixed participants
+(2.5.1): same `messages` table, same validation, paging, replies and edits; only access differs. Reading needs
+only to be one of the two; writing needs the pair to be friends and not blocked (2.3.5, 2.3.6), so a
+frozen history stays readable.
+
+Consistency (3.6) uses a PostgreSQL transaction-level advisory lock per pair (key: a hash of
+`pair:<low>:<high>`). Requests, accept, decline, unfriend, ban and unban take it exclusively; dialog writes
+take it shared and check friendship and bans only after getting it. So writes run in parallel, but once a
+ban has committed no message between the two can commit. A hash collision only serializes more. Room-style
+row locks were not an option: a pair has no row until it becomes friends or talks.
+
+Realtime: `contacts_changed` is a refetch hint to both users (no data). Dialog message frames reuse the M04
+frames, sent to both participants with `peer_id` set per recipient, so a client routes them without knowing
+dialog ids.
 
 ## Authentication (ADR 0002)
 

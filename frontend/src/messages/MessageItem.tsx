@@ -12,6 +12,8 @@ type Props = {
   message: Message;
   meId: number;
   canModerate: boolean;
+  /** No actions at all (frozen dialog history, 2.3.5). */
+  readOnly?: boolean;
   editing: boolean;
   onReply: (message: Message) => void;
   onStartEdit: (message: Message) => void;
@@ -21,7 +23,7 @@ type Props = {
 };
 
 /** One message: time, author, the quoted original of a reply, text, "edited", and its actions (2.5.3-2.5.5). */
-export function MessageItem({ message, meId, canModerate, editing, onReply, onStartEdit, onEndEdit, onSaveEdit, onDelete }: Props) {
+export function MessageItem({ message, meId, canModerate, readOnly = false, editing, onReply, onStartEdit, onEndEdit, onSaveEdit, onDelete }: Props) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const mine = message.author?.id === meId;
   const author = message.author?.username ?? DELETED_USER;
@@ -104,6 +106,7 @@ export function MessageItem({ message, meId, canModerate, editing, onReply, onSt
           </Typography>
         )}
       </Box>
+      {!readOnly && (
       <IconButton
         size="small"
         aria-label={`Actions for message from ${author} at ${time}`}
@@ -114,6 +117,7 @@ export function MessageItem({ message, meId, canModerate, editing, onReply, onSt
           ⋯
         </Box>
       </IconButton>
+      )}
       <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
         <MenuItem onClick={() => choose(() => onReply(message))}>Reply</MenuItem>
         {mine && <MenuItem onClick={() => choose(() => onStartEdit(message))}>Edit</MenuItem>}

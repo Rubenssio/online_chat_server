@@ -8,6 +8,9 @@ import { useAuth } from "./auth/AuthContext";
 import { AppHeader } from "./components/AppHeader";
 import { ChatLayout } from "./components/ChatLayout";
 import { HealthStatus } from "./components/HealthStatus";
+import { ContactsProvider } from "./contacts/ContactsContext";
+import { ContactsPage } from "./pages/ContactsPage";
+import { DialogPage } from "./pages/DialogPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { PrivateRoomsPage } from "./pages/PrivateRoomsPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -28,7 +31,7 @@ function HomePage({ user }: { user: User }) {
           Welcome, {user.username}
         </Typography>
         <Typography sx={{ mb: 2 }}>
-          Pick a room on the right, browse the public rooms, or create your own. Messages arrive in the next version.
+          Pick a room or a contact on the right, browse the public rooms, or create your own room.
         </Typography>
         <HealthStatus />
       </Paper>
@@ -55,6 +58,7 @@ export function App() {
   return (
     <RealtimeProvider>
       <RoomsProvider>
+      <ContactsProvider>
       <AppHeader />
       <Container component="main" maxWidth="xl" sx={{ pb: 4 }}>
         {state.status === "loading" ? (
@@ -67,6 +71,8 @@ export function App() {
             <Route path="/rooms" element={<RequireUser render={() => <PublicRoomsPage />} />} />
             <Route path="/rooms/private" element={<RequireUser render={() => <PrivateRoomsPage />} />} />
             <Route path="/rooms/:id" element={<RequireUser render={(user) => <RoomPage meId={user.id} />} />} />
+            <Route path="/contacts" element={<RequireUser render={() => <ContactsPage />} />} />
+            <Route path="/dialogs/:id" element={<RequireUser render={(user) => <DialogPage meId={user.id} />} />} />
             <Route path="/sessions" element={<RequireUser render={() => <SessionsPage />} />} />
             <Route path="/profile" element={<RequireUser render={(user) => <ProfilePage user={user} />} />} />
             <Route
@@ -91,6 +97,7 @@ export function App() {
           </Routes>
         )}
       </Container>
+      </ContactsProvider>
       </RoomsProvider>
     </RealtimeProvider>
   );

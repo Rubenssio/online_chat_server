@@ -188,3 +188,38 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   raced a reconnect reload, edits of unloaded messages inserted out of place, repeated text not re-announced,
   `edited_at` from the app clock, stale traceability rows). Round 2 MERGE with one more race note. The rest
   are in `docs/followups.md`.
+- [routine] Released v0.5.0: PR #11 dev -> main, tag on the merge commit aa3b7e6.
+
+## 2026-12-11 M05 contacts and personal dialogs
+- [would-have-asked] Contacts contract (docs/api.md M05): friend requests by username with optional text
+  (500 characters), accept / decline / cancel, unfriend, one-directional user bans; errors `blocked`,
+  `already_friends`, `request_not_found`, `friend_not_found`, `not_friends`. Requests "from the user list in a
+  chat room" use the same endpoint (the member list knows usernames).
+- [would-have-asked] Crossing requests (B already asked A, then A asks B) make them friends at once: both
+  sides confirmed. Option rejected: a `409 request_exists` that sends the user to accept instead.
+- [would-have-asked] Ban semantics (2.3.5): either side's ban blocks the pair (requests, new messages, edits
+  and deletes in the dialog); the ban ends the friendship and deletes pending requests; unbanning does not
+  restore the friendship. "Cannot contact in any way" also blocks room invitations from the banned user to the
+  banner. The banned user sees the dialog as frozen (state `blocked`) but not who banned whom.
+- [would-have-asked] Frozen history: both sides keep reading the whole dialog after a ban or unfriending.
+  Writes (send, edit, delete) need friends and no ban; edits and deletes of old messages are writes too, so
+  a frozen history stays exactly as it was.
+- [would-have-asked] Data model: dialogs share the `messages` table (`room_id` or `dialog_id`, check
+  constraint), so M06 attachments and M07 unread work for both. Dialog row made by the first message; pairs
+  stored smaller id first. Options rejected: dialogs as hidden rooms (would leak into room rules: names,
+  catalog, admins), or a separate dialog-messages table (duplicates every message feature).
+- [would-have-asked] API addresses a dialog by the peer's user id (`/api/dialogs/{user_id}/...`), and dialog
+  frames carry `peer_id` per recipient, so clients never need dialog ids. Message objects keep their M04
+  shape (`room_id: null` for dialogs).
+- [would-have-asked] Consistency (3.6): a PostgreSQL advisory transaction lock per pair, exclusive for
+  relation changes and shared for dialog writes. Options rejected: locking both user rows (serializes all of a
+  user's contacts and blocks unrelated foreign-key inserts), or SERIALIZABLE with retries everywhere.
+- [would-have-asked] Account deletion (2.1.5) is M08: for now a deleted account's dialogs cascade away with it
+  (both sides lose that history). M08 decides whether the other side keeps it.
+- [routine] Room code renamed to chat code in the frontend (`ChatView`, `useChatMessages`) with a
+  `ChatTarget` of room or dialog; the M04 follow-up race (older page vs reload) fixed there.
+- [routine] Sidebar: friends with presence, then "Other dialogs" (former friends, blocked), and a request
+  count linking to the Contacts page. Header gets a Contacts link.
+- [routine] Review of PR #12: round 1 MERGE with 6 non-blocking findings; fixed 3 (dialog row read before
+  insert, username trimmed, fewer dialog-list refetches). Round 2 MERGE with one staleness note. The rest are in
+  `docs/followups.md`.

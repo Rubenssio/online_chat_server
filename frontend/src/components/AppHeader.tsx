@@ -63,6 +63,9 @@ export function AppHeader() {
             <Button color="inherit" component={RouterLink} to="/rooms/private">
               Private Rooms
             </Button>
+            <Button color="inherit" component={RouterLink} to="/contacts">
+              Contacts
+            </Button>
             <Button color="inherit" component={RouterLink} to="/sessions">
               Sessions
             </Button>
