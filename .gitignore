@@ -1,0 +1,13 @@
+.env
+.cache/
+.local/
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+.pytest_cache/
+.ruff_cache/
+.claude/settings.local.json
+playwright-report/
+test-results/

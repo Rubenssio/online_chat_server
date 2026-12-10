@@ -1,0 +1,37 @@
+# Plan
+
+One milestone per session. Tick a box only after its PR is merged to `dev`. Add a one-line note under it.
+Requirement IDs refer to `docs/requirements.md`.
+
+## Core (v1.0.0 = everything in sections 1-5 and 7)
+
+- [ ] M00 Foundation (tag v0.1.0). Backend and frontend skeletons, Docker Compose (db, backend, web/nginx,
+  mailpit), health endpoint shown in the UI, ruff/pyright/pytest/Vitest/pre-commit, GitHub Actions CI,
+  README, `docs/architecture.md`, ADRs for the stack decisions in CLAUDE.md, area CLAUDE.md files,
+  fill in a "Commands" section in the root CLAUDE.md. Create `.gitignore` entries as needed.
+- [ ] M01 Accounts and sessions (v0.2.0). 2.1.1-2.1.4, 2.2.4, 3.5. Register, sign in/out, persistent login,
+  password change, password reset through Mailpit, active sessions screen with browser/IP and revoke.
+- [ ] M02 Realtime and presence (v0.3.0). 2.2.1-2.2.3, 2.7.2, 3.2. WebSocket gateway, multi-tab
+  online/AFK/offline, propagation under 2 seconds.
+- [ ] M03 Rooms (v0.4.0). 2.4.1-2.4.9, 4.5. Create, public catalog with search, join/leave, private rooms
+  and invitations, owner/admin roles, bans, Manage Room modal.
+- [ ] M04 Room messaging (v0.5.0). 2.5.2-2.5.6, 3.2, 3.3, 4.2, 4.3. Send/receive, multiline, emoji, 3 KB
+  limit, replies, edit with indicator, delete, keyset-paginated history with infinite scroll, autoscroll rules.
+- [ ] M05 Contacts and personal dialogs (v0.6.0). 2.3.1-2.3.6, 2.5.1. Friend requests, confirmation,
+  removal, user-to-user ban with frozen history, personal chats on the same chat model.
+- [ ] M06 Attachments (v0.7.0). 2.6.1-2.6.5, 3.4. Upload button and paste, 20 MB / 3 MB limits, original
+  file name, comment, access control, deletion with the room.
+- [ ] M07 Unread indicators (v0.8.0). 2.7.1, 4.4. Per-room and per-contact, cleared on open, delivery to
+  users who were offline.
+- [ ] M08 Account deletion and consistency (v0.9.0). 2.1.5, 2.4.6, 3.6. Cascades, audit of membership,
+  bans, file access and role rules with tests for each.
+- [ ] M09 UI and accessibility pass (v0.10.0). Section 4 and Appendix A wireframes. Layout, accordion
+  sidebar, a11y audit, Playwright end-to-end suite with screenshots reviewed.
+- [ ] M10 Hardening and release (v1.0.0). Security review, load check (300 WebSocket clients, a room with
+  10,000 messages, 1000 members), traceability audit of every requirement ID, final README, verify a clean
+  clone runs with `docker compose up`, tag v1.0.0 on `main`.
+
+## Stretch (branch `next`, never merged to `main` or `dev`)
+
+- [ ] S01 Jabber/XMPP, requirement section 6. Start with an ADR on the approach.
+- [ ] S02 Improvements chosen by the builder. List each one here before starting it.
