@@ -33,6 +33,18 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Files: local volume. All config through env vars so a hosted deployment is a config change.
 - Quality tools: ruff (lint + format), pyright, pytest, Vitest, Playwright (in Docker), pre-commit, GitHub Actions.
 
+## Commands
+`C=/home/ruben/code/da-ai-jam-2026-12-10/online_chat_server` below means that literal absolute path.
+- Backend lint/types (sandbox ok): `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pyright`
+- All hooks: `PRE_COMMIT_HOME=$PWD/.cache/pre-commit uv run --project backend pre-commit run --all-files`
+  (hooks are not installed into `.git/hooks`; CI runs the same command).
+- Backend tests (need the db, so Docker): `docker compose -f $C/compose.yaml --profile test run --rm --build backend-test pytest -q`
+- Frontend (sandbox ok): `cd frontend && npm run lint && npm run typecheck && npm test && npm run build`
+- Build / run: `docker compose -f $C/compose.yaml build`, `... up -d --wait`, `... down` (add `-v` to wipe data).
+- Probe the running app: `docker run --rm --network online-chat-server_default curlimages/curl -s http://web/api/health`
+- Screenshot: `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/.local/shots:/out -w /tmp mcr.microsoft.com/playwright:v1.49.0-noble npx -y playwright@1.49.0 screenshot --wait-for-timeout 2000 http://web/ /out/x.png`
+- New migration: `docker compose -f $C/compose.yaml --profile test run --rm backend-test alembic revision --autogenerate -m "msg"`
+
 ## Environment gotchas
 - Nobody is watching. A command that is not permitted is denied, not queued. Do not retry it;
   find another way and note it in `docs/decisions-log.md`.

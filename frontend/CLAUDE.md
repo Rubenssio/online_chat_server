@@ -1,0 +1,16 @@
+# Frontend (React + TypeScript + Vite + MUI)
+
+The why and the gotchas.
+
+- Call the API with relative paths (`/api/...`, `/ws`). nginx (Docker) and Vite's dev proxy both route
+  them to the backend, so the app is one origin and cookies are first-party. Never hard-code hosts.
+- TypeScript is strict with `noUncheckedIndexedAccess`; no `any`. Validate JSON from the network
+  (type guards) instead of casting.
+- Accessibility is a requirement: label every control, keep keyboard use complete, visible focus,
+  `role="status"`/`aria-live` for things that change on their own (incoming messages, presence).
+- Vitest runs with `globals: false`: import `describe/it/expect/vi` from `vitest`, and call `cleanup()`
+  in `afterEach` (Testing Library cannot auto-register it without globals).
+- nginx config lives in `nginx.conf`. A `location` with its own `add_header` drops the server-level
+  headers, so security headers are repeated in such blocks. Keep them in sync.
+- End-to-end tests use Playwright in Docker (`mcr.microsoft.com/playwright:<ver>-noble`) against
+  `http://web/` on the compose network; see the Commands section in the root CLAUDE.md.
