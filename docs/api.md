@@ -141,3 +141,126 @@ Anything else (not JSON, not an object, unknown `type`) is answered with
   once. A socket that dies without closing is detected by protocol pings within about 40 seconds.
 - Presence is visible to every signed-in user: it is shown in room member lists and contact lists, and
   public rooms already show their members to anyone.
+
+## M03 Rooms
+
+### Objects
+- `UserRef`: `{"id": int, "username": str}`.
+- `Room`: `{"id": int, "name": str, "description": str, "visibility": "public" | "private",
+  "owner": UserRef, "member_count": int, "created_at": str, "my_role": "owner" | "admin" | "member" | null}`.
+  `my_role` is the caller's role, `null` when the caller is not a member.
+- `Member`: `{"id": int, "username": str, "role": "owner" | "admin" | "member", "joined_at": str}`
+  (`id` is the user id).
+- `Ban`: `{"user": UserRef, "banned_by": UserRef | null, "created_at": str}` (`banned_by` is `null` if that
+  account no longer exists).
+- `Invitation`: `{"room": {"id", "name", "description"}, "invited_by": UserRef | null, "created_at": str}`.
+
+### Field rules
+- `name`: trimmed; 3 to 64 characters; no control characters. Unique case-insensitively (`General` and
+  `general` cannot both exist); stored and shown as typed.
+- `description`: trimmed; at most 500 characters; may be empty (default `""`).
+- `visibility`: `"public"` (default) or `"private"`.
+
+### Roles and permissions
+Every room has exactly one owner, who is always a member and always an admin (2.4.7). Roles are `owner`,
+`admin`, `member`. All routes below are *auth*. Checks, in this order:
+1. Room exists and is visible to the caller, else `404 room_not_found`. A public room is visible to every
+   signed-in user. A private room is visible only to its members; to anyone else it does not exist (404),
+   except to a user with a pending invitation, who may `join` it.
+2. Caller's role is sufficient, else `403 not_a_member`, `403 not_admin` or `403 not_owner`.
+
+| Action | Who |
+|---|---|
+| View room, catalog entry | public: anyone; private: members |
+| List members | members |
+| Invite (private rooms only) | members |
+| Make admin, remove admin status (not from the owner) | admins |
+| Remove member / ban a non-admin, view bans, unban | admins |
+| Remove or ban an admin | owner |
+| Edit name, description, visibility; delete room | owner |
+
+Removing a member is a ban (2.4.8): the user leaves the room and cannot rejoin until unbanned.
+Losing membership (leave, removal, ban) also removes admin status. Membership, bans, invitations and roles
+change in one transaction per request, with the room row locked, so concurrent requests cannot leave a
+banned member or a member-less owner.
+
+### `POST /api/rooms`
+Body `{"name", "description"?, "visibility"?}`. `201` with `Room`; the caller is the owner (`my_role:
+"owner"`, `member_count: 1`). Errors: `409 room_name_taken`, `422`.
+
+### `GET /api/rooms?q=&limit=&offset=`
+Public catalog (2.4.3): `200` with `{"items": [Room], "total": int}`. Only public rooms, never private ones.
+`q` (optional, at most 100 characters): case-insensitive substring match on name or description
+(`%` and `_` are literal). Order: `member_count` descending, then name. `limit` 1-100 (default 50),
+`offset` >= 0 (default 0). `total` counts all matches.
+
+### `GET /api/rooms/mine`
+`200` with `[Room]`: every room the caller is a member of (public and private), ordered by name
+case-insensitively.
+
+### `GET /api/rooms/{id}`
+`200` with `Room`. Visibility rules above.
+
+### `PATCH /api/rooms/{id}` (owner)
+Body: any of `{"name", "description", "visibility"}`. `200` with `Room`. Errors: `409 room_name_taken`,
+`403 not_owner`, `422`. Making a room private keeps its members; making it public keeps pending invitations
+(they work like a join).
+
+### `DELETE /api/rooms/{id}` (owner)
+`204`. Deletes the room with its memberships, bans and invitations (messages and files too, from M04/M06).
+
+### `POST /api/rooms/{id}/join`
+`200` with `Room`. Public room: joins unless banned (`403 banned_from_room`). Private room: joins only with
+a pending invitation, which is used up; without one the room is not visible (`404 room_not_found`). A banned
+user cannot hold an invitation. Joining a room one is already a member of is a no-op `200`.
+
+### `POST /api/rooms/{id}/leave` (member)
+`204`. Errors: `409 owner_cannot_leave` (2.4.5: the owner can only delete the room), `403 not_a_member`.
+
+### `GET /api/rooms/{id}/members` (member)
+`200` with `[Member]`: owner first, then admins, then members, each group by username case-insensitively.
+
+### `DELETE /api/rooms/{id}/members/{user_id}` (admin; owner for an admin target)
+`204`. Removes the member and bans them (`banned_by` = caller). Errors: `404 member_not_found`,
+`403 cannot_target_owner`, `403 not_owner` (caller is an admin, target is an admin), `409 cannot_target_self`
+(use leave).
+
+### `GET /api/rooms/{id}/bans` (admin)
+`200` with `[Ban]`, newest first.
+
+### `POST /api/rooms/{id}/bans` (admin; owner for an admin target)
+Body `{"user_id": int}`. `204`. Bans any existing user, member or not; a member is removed from the room;
+a pending invitation is deleted. Banning a banned user is a no-op `204` (the original `banned_by` stays).
+Errors: `404 user_not_found`, `403 cannot_target_owner`, `403 not_owner`, `409 cannot_target_self`.
+
+### `DELETE /api/rooms/{id}/bans/{user_id}` (admin)
+`204`. Unbans; the user may join again (public) or be invited again (private). They are not re-added.
+Errors: `404 ban_not_found`.
+
+### `PUT /api/rooms/{id}/admins/{user_id}` (admin)
+`204`. Makes a member an admin; no-op if already one. Errors: `404 member_not_found`.
+
+### `DELETE /api/rooms/{id}/admins/{user_id}` (admin)
+`204`. Removes admin status; no-op if the member is not an admin. An admin may remove their own status.
+Errors: `404 member_not_found`, `403 cannot_target_owner`.
+
+### `POST /api/rooms/{id}/invitations` (member, private room)
+Body `{"username"}` (matched case-insensitively). `204`; inviting an already-invited user is a no-op.
+Errors: `409 room_not_private`, `404 user_not_found`, `409 already_member`, `409 user_banned`.
+
+### `GET /api/invitations`
+`200` with `[Invitation]`: the caller's pending invitations, newest first.
+
+### `DELETE /api/invitations/{room_id}`
+`204`. Declines the caller's invitation to that room. Errors: `404 invitation_not_found`.
+Accepting is `POST /api/rooms/{id}/join`.
+
+### WebSocket frames (server -> client)
+Hints to refetch; they carry no room data, so nothing leaks to a socket whose user lost access.
+- `{"type": "room_changed", "room_id": int}`: sent to every member of the room (after the change) when its
+  members, roles, bans or settings change.
+- `{"type": "room_removed", "room_id": int, "reason": "left" | "banned" | "deleted"}`: sent to every user
+  who lost membership: to the leaver's own tabs, to a removed or banned member, to all members of a deleted
+  room. The client drops the room from its lists and leaves the room view.
+- `{"type": "invitations_changed"}`: sent to a user when they get an invitation or one of theirs goes away
+  (joined, declined, banned, room deleted).
