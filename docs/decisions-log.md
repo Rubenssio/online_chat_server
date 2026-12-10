@@ -188,3 +188,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   raced a reconnect reload, edits of unloaded messages inserted out of place, repeated text not re-announced,
   `edited_at` from the app clock, stale traceability rows). Round 2 MERGE with one more race note. The rest
   are in `docs/followups.md`.
+- [routine] Released v0.5.0: PR #11 dev -> main, tag on the merge commit aa3b7e6.
