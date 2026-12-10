@@ -269,6 +269,10 @@ describe("live updates (2.5.6, 3.2)", () => {
     expect(await screen.findAllByText("Hello all")).toHaveLength(2); // the message and its quote
     expect(within(item("third")).getByLabelText("Quoted message from bob")).toHaveTextContent("Hello all");
 
+    // An edit of a message that is not loaded (older history) does not insert it out of place.
+    act(() => socket.serverSend({ type: "message_updated", message: msg(0, { text: "old, edited" }) }));
+    expect(screen.queryByText("old, edited")).not.toBeInTheDocument();
+
     act(() => socket.serverSend({ type: "message_deleted", room_id: 10, message_id: 1 }));
     await waitFor(() => expect(screen.queryByText("Hello all")).not.toBeInTheDocument());
     expect(within(item("third")).queryByLabelText(/Quoted message/)).not.toBeInTheDocument();

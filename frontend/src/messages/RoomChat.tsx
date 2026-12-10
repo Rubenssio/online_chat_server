@@ -36,7 +36,8 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Message | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  // `seq` re-creates the text node, so a repeat of the same text is announced again.
+  const [announcement, setAnnouncement] = useState({ seq: 0, text: "" });
   const [showJump, setShowJump] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -65,7 +66,8 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
     () =>
       subscribe((frame) => {
         if (frame.type === "message_created" && frame.message.room_id === roomId && frame.message.author?.id !== meId) {
-          setAnnouncement(`${frame.message.author?.username ?? "deleted user"}: ${frame.message.text}`);
+          const text = `${frame.message.author?.username ?? "deleted user"}: ${frame.message.text}`;
+          setAnnouncement((previous) => ({ seq: previous.seq + 1, text }));
         }
       }),
     [subscribe, roomId, meId],
@@ -173,7 +175,7 @@ export function RoomChat({ roomId, meId, canModerate }: Props) {
         </Button>
       )}
       <Box role="status" aria-live="polite" sx={VISUALLY_HIDDEN}>
-        {announcement}
+        <span key={announcement.seq}>{announcement.text}</span>
       </Box>
       <MessageComposer replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
       <ConfirmDialog

@@ -13,6 +13,11 @@ export function mergeMessages(current: Message[], incoming: Message[]): Message[
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
+/** Replaces messages that are loaded; ignores others (an edit of history not scrolled to yet). */
+function replaceLoaded(current: Message[], message: Message): Message[] {
+  return current.map((m) => (m.id === message.id ? message : m));
+}
+
 /** Replies show the original as it is now: refresh or drop their quote when it changes. */
 function updateQuotes(messages: Message[], id: number, replacement: Message | null): Message[] {
   return messages.map((m) => {
@@ -48,8 +53,11 @@ export function useRoomMessages(roomId: number): RoomMessages {
   const [error, setError] = useState<string | null>(null);
   const olderInFlight = useRef(false);
   const oldestId = useRef<number | null>(null);
+  // Bumped by every reload of the newest page; an older page requested before that is stale and dropped.
+  const generation = useRef(0);
 
   const loadNewest = useCallback(async () => {
+    generation.current += 1;
     try {
       const page = await messagesApi.page(roomId, undefined, PAGE_SIZE);
       const first = page.items[0]?.id ?? null;
@@ -77,8 +85,10 @@ export function useRoomMessages(roomId: number): RoomMessages {
     if (olderInFlight.current || before === null) return;
     olderInFlight.current = true;
     setLoadingOlder(true);
+    const started = generation.current;
     try {
       const page = await messagesApi.page(roomId, before, PAGE_SIZE);
+      if (generation.current !== started) return; // the list was reloaded meanwhile; this page would leave a gap
       oldestId.current = page.items[0]?.id ?? before;
       setMessages((current) => mergeMessages(current, page.items));
       setHasMore(page.has_more);
@@ -101,7 +111,7 @@ export function useRoomMessages(roomId: number): RoomMessages {
         setMessages((current) => mergeMessages(current, [message]));
       } else if (frame.type === "message_updated" && frame.message.room_id === roomId) {
         const message = frame.message;
-        setMessages((current) => updateQuotes(mergeMessages(current, [message]), message.id, message));
+        setMessages((current) => updateQuotes(replaceLoaded(current, message), message.id, message));
       } else if (frame.type === "message_deleted" && frame.room_id === roomId) {
         const id = frame.message_id;
         setMessages((current) => updateQuotes(current.filter((m) => m.id !== id), id, null));
@@ -121,7 +131,7 @@ export function useRoomMessages(roomId: number): RoomMessages {
   const edit = useCallback(
     async (id: number, text: string) => {
       const message = await messagesApi.edit(roomId, id, text);
-      setMessages((current) => updateQuotes(mergeMessages(current, [message]), id, message));
+      setMessages((current) => updateQuotes(replaceLoaded(current, message), id, message));
     },
     [roomId],
   );

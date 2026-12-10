@@ -7,12 +7,12 @@ so they are only ever sent to members.
 """
 
 import unicodedata
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AfterValidator, BaseModel
-from sqlalchemy import Select, delete, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -216,7 +216,8 @@ async def edit_message(
     if message.author_id != me:
         raise _error(status.HTTP_403_FORBIDDEN, "not_author")
     message.text = body.text
-    message.edited_at = datetime.now(UTC)
+    # The database clock, like `created_at`, so an edit can never look older than the message.
+    message.edited_at = await db.scalar(select(func.now()))
     await db.commit()
     out = await _message_out(db, message_id)
     await _notify_members(db, hub, room_id, _message_frame("message_updated", out))
