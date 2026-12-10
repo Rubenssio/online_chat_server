@@ -110,7 +110,7 @@ export function MessageItem({ message, meId, canModerate, editing, onReply, onSt
         aria-haspopup="menu"
         onClick={(event) => setMenuAnchor(event.currentTarget)}
       >
-        <Box component="span" aria-hidden sx={{ fontSize: "1.1rem", lineHeight: 1 }}>
+        <Box component="span" aria-hidden sx={{ fontSize: "1.4rem", lineHeight: 1, fontWeight: 700, color: "text.secondary" }}>
           ⋯
         </Box>
       </IconButton>
