@@ -57,5 +57,6 @@ both exist. Not needed for 300 users.
 - Auth: server-side sessions, opaque token in an HttpOnly cookie (ADR 0002). *planned M01*
 - Headers: nosniff, frame denial, same-origin referrer on every response; CSP from nginx.
 - The database is reachable only on the compose network.
-- uvicorn trusts `X-Forwarded-For` from any peer because only nginx can reach it on the compose network.
+- uvicorn trusts `X-Forwarded-For` from any peer because only nginx can reach it on the compose network,
+  and nginx overwrites that header with the real client address (never appends).
   If the backend is ever exposed directly, restrict `--forwarded-allow-ips`.

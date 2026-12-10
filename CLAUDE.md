@@ -55,6 +55,8 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
   (`cd x && docker ...`, pipes, `$(...)`) it runs sandboxed and the socket is denied. Use absolute paths:
   `docker compose -f /abs/path/compose.yaml ...`. To reach a running service, use a container on the
   compose network, not host `localhost`.
+- In a `docker run ... curlimages/curl` probe, use `--header`, not `-H`: a `-H` anywhere in the command
+  is denied (it looks like Docker's own host flag).
 - Files created by containers on bind mounts must not end up root-owned: pass `--user 1000:1000`
   (literal; `$(id -u)` would make the command compound).
 - `.git/config` is read-only in the sandbox: `git push -u` cannot set upstream. Push with `git push origin <branch>`.
