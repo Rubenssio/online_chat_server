@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.api.users import hold_users, lock_pair
 from app.auth import Auth
 from app.db import get_session
 from app.files import FileStore
@@ -268,11 +269,11 @@ async def _room_changed(db: AsyncSession, hub: Realtime, room_id: int) -> None:
     hub.notify(await member_ids(db, room_id), {"type": "room_changed", "room_id": room_id})
 
 
-def _room_removed(hub: Realtime, user_ids: list[int], room_id: int, reason: str) -> None:
+def notify_room_removed(hub: Realtime, user_ids: list[int], room_id: int, reason: str) -> None:
     hub.notify(user_ids, {"type": "room_removed", "room_id": room_id, "reason": reason})
 
 
-def _invitations_changed(hub: Realtime, user_ids: list[int]) -> None:
+def notify_invitations_changed(hub: Realtime, user_ids: list[int]) -> None:
     hub.notify(user_ids, {"type": "invitations_changed"})
 
 
@@ -379,8 +380,8 @@ async def delete_room(room_id: Id, auth: Auth, db: Db, hub: Hub, request: Reques
     # Then the stored files (2.4.6). A crash here leaves orphans that the startup sweep removes.
     files: FileStore = request.app.state.files
     await files.delete(keys)
-    _room_removed(hub, members, room_id, "deleted")
-    _invitations_changed(hub, invitees)
+    notify_room_removed(hub, members, room_id, "deleted")
+    notify_invitations_changed(hub, invitees)
 
 
 # ---- membership --------------------------------------------------------------------------------------
@@ -407,7 +408,7 @@ async def join_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> RoomOut:
         await db.commit()
         await _room_changed(db, hub, room_id)
         if used is not None:
-            _invitations_changed(hub, [me])
+            notify_invitations_changed(hub, [me])
     return await _room_out(db, room_id, me)
 
 
@@ -420,7 +421,7 @@ async def leave_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
         raise _error(status.HTTP_409_CONFLICT, "owner_cannot_leave")
     await db.execute(delete(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == me))
     await db.commit()
-    _room_removed(hub, [me], room_id, "left")
+    notify_room_removed(hub, [me], room_id, "left")
     await _room_changed(db, hub, room_id)
 
 
@@ -483,9 +484,9 @@ async def _ban(db: AsyncSession, hub: Hub, room_id: int, target_id: int, actor_i
     )
     await db.commit()
     if was_member is not None:
-        _room_removed(hub, [target_id], room_id, "banned")
+        notify_room_removed(hub, [target_id], room_id, "banned")
     if was_invited is not None:
-        _invitations_changed(hub, [target_id])
+        notify_invitations_changed(hub, [target_id])
     await _room_changed(db, hub, room_id)
 
 
@@ -531,7 +532,7 @@ async def ban_user(room_id: Id, body: BanCreate, auth: Auth, db: Db, hub: Hub) -
     access = await load_room(db, room_id, auth.user.id, lock=True)
     require_role(access, "admin")
     await _check_target(db, access, body.user_id)
-    if await db.get(User, body.user_id) is None:
+    if not await hold_users(db, auth.user.id, body.user_id):
         raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     await _ban(db, hub, room_id, body.user_id, auth.user.id)
 
@@ -590,6 +591,11 @@ async def invite(room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: H
     target = await db.scalar(select(User).where(func.lower(User.username) == body.username.strip().lower()))
     if target is None:
         raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
+    # Under the shared pair lock a user ban between the two cannot commit in between (3.6); the row lock
+    # keeps an account deletion from removing the invitee under us.
+    await lock_pair(db, auth.user.id, target.id, shared=True)
+    if not await hold_users(db, auth.user.id, target.id):
+        raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     # A user who banned the caller cannot be contacted by them in any way (2.3.5).
     banned_me = await db.scalar(
         select(UserBan.banner_id).where(UserBan.banner_id == target.id, UserBan.banned_id == auth.user.id)
@@ -611,7 +617,7 @@ async def invite(room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: H
     )
     await db.commit()
     if created is not None:
-        _invitations_changed(hub, [target.id])
+        notify_invitations_changed(hub, [target.id])
 
 
 @router.get("/invitations")
@@ -649,4 +655,4 @@ async def decline_invitation(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
     if removed is None:
         raise _error(status.HTTP_404_NOT_FOUND, "invitation_not_found")
     await db.commit()
-    _invitations_changed(hub, [auth.user.id])
+    notify_invitations_changed(hub, [auth.user.id])

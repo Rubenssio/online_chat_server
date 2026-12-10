@@ -280,3 +280,38 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Review of PR #16: round 1 MERGE with 5 non-blocking findings; fixed 1 (an older mark-read answer
   no longer overwrites a newer one). The rest are in `docs/followups.md`.
 - [routine] Released v0.8.0: PR #17 dev -> main, tag on the merge commit c5b835c.
+
+## 2026-12-11 M08 account deletion and consistency
+- [would-have-asked] Reading of 2.1.5 for personal dialogs: a deleted account's dialogs go with it (messages and
+  files, for both sides). A dialog has exactly two participants (2.5.1) and is addressed by the peer's user id;
+  with one account gone it has no address and nobody left who could manage the deleted user's files. Option
+  rejected: keep the history for the survivor under a "deleted user" peer (needs nullable dialog members, a new
+  way to address dialogs, and a frozen state for a missing peer). Room messages in other rooms do stay
+  (`author: null`), as before.
+- [would-have-asked] API: `POST /api/auth/account/delete {password}` rather than `DELETE /api/auth/me`; the
+  password is required again (a stolen session alone cannot destroy an account), rate-limited like the other
+  password checks. Answer `204` and the cookie is cleared; every socket closes with `4401`.
+- [would-have-asked] Email and username become free again after deletion (the row is gone, so are the unique
+  keys). Nothing that outlives the account refers to it by name: messages, bans and invitations point at the
+  id and become `null`. Option rejected: tombstone rows that keep names reserved forever.
+- [would-have-asked] Concurrency (3.6): requests that insert rows referring to another user hold that user's
+  row `FOR KEY SHARE` (`hold_users`) after their room/pair lock, so a racing deletion either waits for them or
+  makes them answer `404 user_not_found`; never a foreign-key 500. The deletion locks the user's rooms (id
+  order), then the user row. Option rejected: catching `IntegrityError` at every insert and guessing the cause.
+- [routine] `lock_pair` and `ordered` moved from `contacts.py` to `app/api/users.py`, so `rooms.py` can take
+  the pair lock in `invite` (follow-up from PR #12: an invitation racing a user ban) without an import cycle.
+- [routine] Message insert errors are mapped by constraint name (follow-up from PR #12), via asyncpg's
+  `constraint_name` on the original exception.
+- [routine] The sign-in page shows a notice carried in the auth state (`anonymous` with `notice`) after a
+  deletion; the route guard does the redirect, so no navigation races the state change.
+- [routine] The client refetches unread counts on `contacts_changed` when it has dialog counts, so a deleted
+  peer's badge goes away.
+- [routine] All five `[M08]` follow-ups are done and removed from `docs/followups.md`: join-vs-ban race test,
+  invitation under the pair lock, constraint-name mapping, upload-vs-ban/deletion test, migration data step test.
+- [routine] Test-writer wrote 42 acceptance tests from the contract while the backend was built; all passed on
+  the first run. Its notes (no `message_deleted` frames for a deleted dialog, files gone before the `204`, an
+  orphaned invitation stays usable) went into `docs/api.md`.
+- [routine] Review of PR #18: round 1 MERGE with 6 non-blocking findings; fixed 2 (account deletions are
+  serialized by one advisory lock, so two at once cannot deadlock; the modal cannot be closed mid-request). The
+  dialog reading was flagged for the owner to confirm (see the first M08 entry). The rest are in
+  `docs/followups.md`.

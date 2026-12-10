@@ -192,6 +192,52 @@ describe("password reset and change (2.1.4)", () => {
   });
 });
 
+describe("delete account (2.1.5)", () => {
+  async function openDialog() {
+    renderApp("/profile");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete account…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete account" });
+    return { user, dialog };
+  }
+
+  it("explains what goes and asks for the password in a modal", async () => {
+    const fetchMock = stubApi(SIGNED_IN);
+    const { user, dialog } = await openDialog();
+    expect(dialog).toHaveTextContent("deletes the rooms you own");
+    expect(dialog).toHaveTextContent("removes you from all other rooms");
+    await user.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter your password");
+    expect(callInit(fetchMock, "POST /api/auth/account/delete")).toBeUndefined();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("shows the server's error for a wrong password and stays signed in", async () => {
+    stubApi({
+      ...SIGNED_IN,
+      "POST /api/auth/account/delete": { status: 400, body: { detail: "invalid_password" } },
+    });
+    const { user } = await openDialog();
+    await user.type(screen.getByLabelText(/^Password/), "wrong-pass");
+    await user.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The password is wrong.");
+    expect(screen.getByRole("dialog", { name: "Delete account" })).toBeInTheDocument();
+  });
+
+  it("deletes with the password and lands on sign-in with a notice", async () => {
+    const fetchMock = stubApi({ ...SIGNED_IN, "POST /api/auth/account/delete": { status: 204 } });
+    const { user } = await openDialog();
+    await user.type(screen.getByLabelText(/^Password/), "s3cret-pass");
+    await user.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Your account was deleted.");
+    const init = callInit(fetchMock, "POST /api/auth/account/delete");
+    expect(headers(init)["X-CSRF-Protection"]).toBe("1");
+    expect(JSON.parse(String(init?.body))).toEqual({ password: "s3cret-pass" });
+  });
+});
+
 describe("active sessions (2.2.4)", () => {
   const sessions = [
     {

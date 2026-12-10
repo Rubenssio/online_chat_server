@@ -42,7 +42,9 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/api/rooms.py` rooms, membership, moderation and invitations; authorization next to each route.
 - `app/api/messages.py` room messages: history, send, reply, edit, delete; reuses the room access checks.
   Its chat-independent helpers (paging, reply check, lookup, edit) also serve dialogs.
-- `app/api/contacts.py` friends, friend requests, user bans, and the per-pair lock.
+- `app/api/contacts.py` friends, friend requests, user bans.
+- `app/api/users.py` the per-pair lock and `hold_users` (user rows held against a concurrent account deletion).
+- `app/api/account.py` account deletion (2.1.5).
 - `app/api/dialogs.py` personal dialogs on the same message model.
 - `app/api/attachments.py` upload form fields and the authorized download; `app/files.py` the file store.
 - `app/api/unread.py` read markers and unread counts (the dialog read route lives in `dialogs.py`).
@@ -78,7 +80,7 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `friendships` and `dialogs`: one row per pair, smaller user id first (`user_a_id < user_b_id`, check
   constraint), so a pair has exactly one row whichever side asks. A dialog row is created by the first message.
 - `user_bans` (banner, banned): one-directional; the pair is blocked if either row exists.
-- Rows of a user cascade when the account goes (the M08 account-deletion audit revisits dialogs).
+- Rows of a user cascade when the account goes, dialogs included (with their messages and files; M08).
 
 - `attachments`: one per message (`message_id` unique, cascade with the message, and so with its room or
   dialog), random `storage_key` (the file name on disk), original `filename`, `content_type`, `size`,
@@ -165,6 +167,23 @@ chats not on screen, replaces a count on `unread`, and refetches after a delete 
 messages (only the server knows whether it was unread). `ChatView` marks its chat read up to the newest
 loaded message whenever that changes, but only while the tab is visible; a hidden tab counts like a closed one
 and marks read when it becomes visible again.
+
+## Account deletion and consistency (M08)
+
+Contract: `docs/api.md`, section M08. The database does the deleting: one `DELETE FROM users` cascades to
+sessions, memberships, owned rooms (and their messages and attachments), contacts and dialogs, and sets
+`author_id`, `banned_by_id` and `invited_by_id` to null where rows outlive the account (messages in other
+rooms, bans and invitations the user made). `app/api/account.py` adds what the database cannot: it locks the
+user's rooms (`FOR UPDATE`, id order) and then the user row, collects the stored files and the people to
+notify, commits, and only then deletes the files, closes the user's sockets (`4401`) and sends the usual hints
+(`room_removed`, `room_changed`, `invitations_changed`, `contacts_changed`).
+
+Races with a deletion (3.6): every request that inserts a row pointing at *another* user first takes that
+user's row `FOR KEY SHARE` (`hold_users`, after the room or pair lock). A deletion that came first makes it
+wait and then answer `404 user_not_found`; one that comes later waits for it and cascades its row away. So no
+request fails on a foreign key. Lock order everywhere is room rows, then pair locks, then user rows.
+Message inserts map foreign-key errors by constraint name (`messages_reply_to_id_fkey` means the reply target
+went; `messages_author_id_fkey` means the author's own account went in another tab).
 
 ## Authentication (ADR 0002)
 

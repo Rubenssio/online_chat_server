@@ -3,13 +3,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ApiError, apiRequest } from "../api/client";
 import { isUser, type User } from "../api/types";
 
-type AuthState = { status: "loading" } | { status: "anonymous" } | { status: "signedIn"; user: User };
+type AuthState =
+  | { status: "loading" }
+  // `notice`: a one-line message for the sign-in page, e.g. after the account was deleted.
+  | { status: "anonymous"; notice?: string }
+  | { status: "signedIn"; user: User };
 
 type AuthContextValue = {
   state: AuthState;
   signIn: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (email: string, username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Delete the account (2.1.5) after checking the password; signs out on success. */
+  deleteAccount: (password: string) => Promise<void>;
   /** Forget the user locally, e.g. after the current session was revoked. */
   markSignedOut: () => void;
 };
@@ -58,11 +64,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: "anonymous" });
   }, []);
 
+  const deleteAccount = useCallback(async (password: string) => {
+    await apiRequest("POST", "/api/auth/account/delete", { password });
+    // The route guard then sends the user to the sign-in page, which shows the notice.
+    setState({ status: "anonymous", notice: "Your account was deleted." });
+  }, []);
+
   const markSignedOut = useCallback(() => setState({ status: "anonymous" }), []);
 
   const value = useMemo(
-    () => ({ state, signIn, register, signOut, markSignedOut }),
-    [state, signIn, register, signOut, markSignedOut],
+    () => ({ state, signIn, register, signOut, deleteAccount, markSignedOut }),
+    [state, signIn, register, signOut, deleteAccount, markSignedOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
