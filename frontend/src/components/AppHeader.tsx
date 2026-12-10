@@ -57,6 +57,12 @@ export function AppHeader() {
             >
               <PresenceIndicator status={statusOf(state.user.id)} />
             </Box>
+            <Button color="inherit" component={RouterLink} to="/rooms">
+              Public Rooms
+            </Button>
+            <Button color="inherit" component={RouterLink} to="/rooms/private">
+              Private Rooms
+            </Button>
             <Button color="inherit" component={RouterLink} to="/sessions">
               Sessions
             </Button>

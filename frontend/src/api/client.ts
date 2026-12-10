@@ -65,6 +65,22 @@ const MESSAGES: Record<string, string> = {
   network_error: "Cannot reach the server. Check your connection.",
   not_authenticated: "Your session has ended. Sign in again.",
   session_not_found: "That session no longer exists.",
+  room_name_taken: "A room with this name already exists.",
+  room_not_found: "This room does not exist or you have no access to it.",
+  not_a_member: "You are not a member of this room.",
+  not_admin: "Only room admins can do that.",
+  not_owner: "Only the room owner can do that.",
+  banned_from_room: "You are banned from this room.",
+  owner_cannot_leave: "The owner cannot leave the room; delete it instead.",
+  member_not_found: "That user is not a member of this room.",
+  user_not_found: "No user with that username.",
+  cannot_target_owner: "The owner cannot be removed, banned or lose admin status.",
+  cannot_target_self: "You cannot do that to yourself.",
+  ban_not_found: "That user is not banned.",
+  room_not_private: "Invitations are for private rooms only.",
+  already_member: "That user is already a member.",
+  user_banned: "That user is banned from this room. Unban them first.",
+  invitation_not_found: "That invitation no longer exists.",
 };
 
 /** A sentence for the user describing an error from apiRequest. */

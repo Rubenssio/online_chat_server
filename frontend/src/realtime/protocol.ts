@@ -8,7 +8,11 @@ export type ReadyFrame = {
   presence: { user_id: number; status: "online" | "afk" }[];
 };
 export type PresenceFrame = { type: "presence"; user_id: number; status: PresenceStatus };
-export type ServerFrame = ReadyFrame | PresenceFrame;
+/** Rooms (docs/api.md M03): hints to refetch; they carry no room data. */
+export type RoomChangedFrame = { type: "room_changed"; room_id: number };
+export type RoomRemovedFrame = { type: "room_removed"; room_id: number; reason: "left" | "banned" | "deleted" };
+export type InvitationsChangedFrame = { type: "invitations_changed" };
+export type ServerFrame = ReadyFrame | PresenceFrame | RoomChangedFrame | RoomRemovedFrame | InvitationsChangedFrame;
 
 /** Close code: not authenticated, or this browser's session ended. Do not reconnect. */
 export const CLOSE_NOT_AUTHENTICATED = 4401;
@@ -47,5 +51,16 @@ export function parseServerFrame(text: string): ServerFrame | null {
   if (value.type === "presence" && typeof value.user_id === "number" && isStatus(value.status)) {
     return { type: "presence", user_id: value.user_id, status: value.status };
   }
+  if (value.type === "room_changed" && typeof value.room_id === "number") {
+    return { type: "room_changed", room_id: value.room_id };
+  }
+  if (
+    value.type === "room_removed" &&
+    typeof value.room_id === "number" &&
+    (value.reason === "left" || value.reason === "banned" || value.reason === "deleted")
+  ) {
+    return { type: "room_removed", room_id: value.room_id, reason: value.reason };
+  }
+  if (value.type === "invitations_changed") return { type: "invitations_changed" };
   return null;
 }

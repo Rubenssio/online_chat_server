@@ -12,7 +12,7 @@ writer task; a client too slow to keep up is disconnected instead of blocking ev
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, Literal
 
 from starlette.websockets import WebSocket
@@ -127,6 +127,12 @@ class Realtime:
     def activity(self, conn: Connection) -> None:
         conn.last_active = self._now()
         self._update(conn.user_id)
+
+    def notify(self, user_ids: Iterable[int], frame: Frame) -> None:
+        """Queue `frame` on every open socket of these users (offline users simply miss it)."""
+        for user_id in set(user_ids):
+            for conn in list(self._by_user.get(user_id, ())):
+                conn.send(frame)
 
     async def end_sessions(self, session_ids: set[int]) -> None:
         """Close (4401) every socket of these sessions, e.g. after sign-out or revocation."""
