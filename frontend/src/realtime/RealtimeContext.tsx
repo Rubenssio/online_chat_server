@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useAuth } from "../auth/AuthContext";
-import { CLOSE_NOT_AUTHENTICATED, parseServerFrame, type PresenceStatus } from "./protocol";
+import { CLOSE_FORBIDDEN_ORIGIN, CLOSE_NOT_AUTHENTICATED, parseServerFrame, type PresenceStatus } from "./protocol";
 
 /** Tell the server about user activity at most this often per tab (docs/api.md). */
 export const ACTIVITY_THROTTLE_MS = 5000;
@@ -71,6 +71,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           markSignedOut();
           return;
         }
+        if (event.code === CLOSE_FORBIDDEN_ORIGIN) return; // a deployment error; retrying cannot fix it
         const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** attempts);
         attempts += 1;
         retryTimer = setTimeout(connect, delay);

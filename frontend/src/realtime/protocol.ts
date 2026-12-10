@@ -12,6 +12,8 @@ export type ServerFrame = ReadyFrame | PresenceFrame;
 
 /** Close code: not authenticated, or this browser's session ended. Do not reconnect. */
 export const CLOSE_NOT_AUTHENTICATED = 4401;
+/** Close code: the page's origin is not allowed. Retrying cannot help. */
+export const CLOSE_FORBIDDEN_ORIGIN = 4403;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

@@ -100,6 +100,14 @@ describe("connection lifecycle", () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
 
+  it("does not reconnect after an origin rejection (4403)", async () => {
+    const socket = await signedInWithSocket();
+    vi.useFakeTimers();
+    act(() => socket.serverClose(4403));
+    act(() => vi.advanceTimersByTime(60000));
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
   it("reconnects after an unexpected close, with backoff", async () => {
     const socket = await signedInWithSocket();
     vi.useFakeTimers();

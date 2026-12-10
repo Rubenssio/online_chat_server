@@ -16,3 +16,10 @@ Format: `- [Mxx] finding (source: PR #n)`.
   last-used time was due for refresh; harmless, untidy (source: PR #4 round 2).
 - [M10] Alembic post-write hook `ruff check --fix` errors on unfixable findings although the revision is
   written; consider `--exit-zero` (source: PR #4 round 2).
+- [M10] WebSocket: a socket can outlive its session's natural 30-day expiry (checked only at the handshake);
+  re-check periodically or close at expiry (source: PR #6).
+- [M10] WebSocket: cap sockets per user/session; every presence change goes to every socket (source: PR #6).
+- [M10] `resolve_session` can raise `StaleDataError` if the session row is deleted between the read and the
+  last-used update (HTTP and WS); treat as unauthenticated (source: PR #6).
+- [M03/M05] Presence is broadcast to every signed-in user (logged decision); revisit if rooms or contacts
+  need presence to be private (source: PR #6).

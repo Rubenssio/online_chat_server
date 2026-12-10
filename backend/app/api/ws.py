@@ -6,13 +6,16 @@ Handshake checks Origin, then the session cookie; then the socket is registered 
 
 import asyncio
 import json
+import logging
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
+from sqlalchemy import select
 
 from app.auth import COOKIE_NAME, resolve_session
 from app.config import get_settings
 from app.db import get_sessionmaker
+from app.models import UserSession
 from app.realtime import (
     CLOSE_FORBIDDEN_ORIGIN,
     CLOSE_NOT_AUTHENTICATED,
@@ -20,6 +23,8 @@ from app.realtime import (
     Connection,
     Realtime,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -63,6 +68,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     conn = hub.connect(websocket, auth.user.id, auth.session.id)
     writer = asyncio.create_task(conn.run_writer())
     conn.writer = writer
+    # A sign-out committed between the lookup above and `connect` did not see this socket in the hub.
+    # Checking again after registering closes that gap: a later sign-out finds the socket in the hub.
+    async with get_sessionmaker()() as db:
+        still_valid = await db.scalar(select(UserSession.id).where(UserSession.id == auth.session.id))
+    if still_valid is None:
+        conn.close(CLOSE_NOT_AUTHENTICATED)
     reader = asyncio.create_task(_read_frames(websocket, hub, conn))
     try:
         # The reader ends when the client leaves; the writer ends when the server closes the socket.
@@ -77,6 +88,15 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
 
 
 async def _read_frames(websocket: WebSocket, hub: Realtime, conn: Connection) -> None:
+    try:
+        await _read_loop(websocket, hub, conn)
+    except Exception:
+        # Frame contents are not logged: later milestones carry messages over this socket.
+        logger.exception("WebSocket reader failed (user %s)", conn.user_id)
+        conn.close(1011)
+
+
+async def _read_loop(websocket: WebSocket, hub: Realtime, conn: Connection) -> None:
     while True:
         message = await websocket.receive()
         if message["type"] == "websocket.disconnect":

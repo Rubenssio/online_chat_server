@@ -3,11 +3,19 @@
 import asyncio
 from typing import Any, cast
 
+import httpx
 import pytest
+from fastapi import FastAPI
+from httpx_ws import WebSocketDisconnect
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.websockets import WebSocket
 
 from app.api.ws import origin_allowed
+from app.db import get_sessionmaker
+from app.models import UserSession
 from app.realtime import CLOSE_TOO_SLOW, OUTBOX_LIMIT, Connection, Realtime
+from tests.helpers import open_ws, register
 
 PUBLIC = "http://localhost:3080"
 
@@ -67,3 +75,39 @@ async def test_2_2_2_afk_timer_fires_without_any_client_traffic() -> None:
     hub.disconnect(conn)
     hub.disconnect(conn)  # idempotent
     assert hub.status_of(7) == "offline"
+
+
+async def test_2_2_4_socket_opened_while_its_session_ends_is_closed(
+    app: FastAPI, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sign-out lands between the handshake's session lookup and registering the socket."""
+    await register(client)
+    hub: Realtime = app.state.realtime
+    real_connect = hub.connect
+
+    def connect_after_sign_out(websocket: WebSocket, user_id: int, session_id: int) -> Connection:
+        async def sign_out() -> None:
+            async with get_sessionmaker()() as db:
+                await db.execute(delete(UserSession).where(UserSession.id == session_id))
+                await db.commit()
+
+        # The logout's own hub sweep already ran (it found nothing); only the database row is gone.
+        sign_out_done.append(asyncio.ensure_future(sign_out()))
+        return real_connect(websocket, user_id, session_id)
+
+    sign_out_done: list[asyncio.Future[None]] = []
+    monkeypatch.setattr(hub, "connect", connect_after_sign_out)
+    original_scalar = AsyncSession.scalar
+
+    async def scalar_after_sign_out(self: AsyncSession, *args: Any, **kwargs: Any) -> Any:
+        if sign_out_done:
+            await asyncio.gather(*sign_out_done)
+        return await original_scalar(self, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncSession, "scalar", scalar_after_sign_out)
+    async with open_ws(app, client) as ws:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            for _ in range(3):
+                await ws.receive_json(timeout=2)
+        assert closed.value.code == 4401
+    assert hub.status_of(1) == "offline"
