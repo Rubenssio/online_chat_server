@@ -10,7 +10,7 @@ browser ── http://localhost:3080 ──> web (nginx)
                                       ├─ /api/*   ──> backend:8000 (FastAPI, uvicorn, one process)
                                       └─ /ws      ──> backend:8000 (WebSocket upgrade)
 backend ──> db:5432 (PostgreSQL, not published to the host)
-backend ──> mailpit:1025 (SMTP, dev only; UI published on :8025)
+backend ──> mailpit:1025 (SMTP, dev only; UI on 127.0.0.1:8025)
 backend ──> /data/uploads (named volume, planned in M06)
 ```
 
@@ -23,7 +23,7 @@ One origin for UI, API and WebSocket (ADR 0003), so cookies are first-party and 
 | web | built from `frontend/` (node build, nginx serve) | 3080 | Security headers, proxy, SPA fallback |
 | backend | built from `backend/` (target `runtime`) | no | Runs `alembic upgrade head`, then uvicorn |
 | db | postgres:17-alpine | no | Named volume `db-data` |
-| mailpit | axllent/mailpit | 8025 (UI) | Catches all mail in dev |
+| mailpit | axllent/mailpit | 127.0.0.1:8025 (UI) | Catches all mail in dev |
 | backend-test | `backend/` target `dev`, profile `test` | no | pytest against `<db>_test` |
 
 Start order is enforced with health checks: db, then backend (`/api/health`), then web.
@@ -59,4 +59,5 @@ both exist. Not needed for 300 users.
 - The database is reachable only on the compose network.
 - uvicorn trusts `X-Forwarded-For` from any peer because only nginx can reach it on the compose network,
   and nginx overwrites that header with the real client address (never appends).
-  If the backend is ever exposed directly, restrict `--forwarded-allow-ips`.
+  If the backend is ever exposed directly, restrict `--forwarded-allow-ips`. If another proxy is put in front
+  of nginx, use nginx `real_ip_header`/`set_real_ip_from`; do not go back to appending.

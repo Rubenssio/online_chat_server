@@ -1,6 +1,6 @@
 # Online Chat Server. `docker compose up` builds and runs everything; open http://localhost:3080.
 # All settings have dev defaults; override them with environment variables or a `.env` file
-# (see .env.example). Only the web UI (3080) and the Mailpit UI (8025) are published to the host.
+# (see .env.example). Only the web UI (3080) and the Mailpit UI (8025, localhost only) are published.
 name: online-chat-server
 
 services:

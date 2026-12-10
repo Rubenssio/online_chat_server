@@ -49,3 +49,5 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Mailpit UI is published on 127.0.0.1 only, since it shows password-reset mail.
 - [routine] Image pins: postgres:17-alpine, nginx:1.27-alpine, node:22-alpine, python:3.13-slim,
   axllent/mailpit:v1.27, uv 0.11.
+- [routine] Review of PR #2: round 1 FIX (X-Forwarded-For spoofing), fixed; round 2 MERGE. Non-blocking
+  findings are in `docs/followups.md`.
