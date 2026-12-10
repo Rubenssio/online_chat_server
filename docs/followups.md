@@ -7,3 +7,4 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M10] Root CLAUDE.md Commands use this machine's absolute path; fine for the builder, but say so for
   other contributors or use a placeholder (source: PR #2).
 - [M09] Move nginx security headers into one `include` file; they are repeated in 3 locations (source: PR #2).
+- [M10] Bump GitHub Actions (checkout, setup-node, setup-uv) to releases that run on Node 24; CI warns that Node 20 is deprecated (source: CI on dev).

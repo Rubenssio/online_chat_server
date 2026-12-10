@@ -51,3 +51,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   axllent/mailpit:v1.27, uv 0.11.
 - [routine] Review of PR #2: round 1 FIX (X-Forwarded-For spoofing), fixed; round 2 MERGE. Non-blocking
   findings are in `docs/followups.md`.
+- [routine] Released v0.1.0: PR #3 dev -> main, tag on the merge commit 3ea3f6d.
