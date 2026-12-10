@@ -329,7 +329,8 @@ moment (the acting user's own tabs included). Unlike the M03 hints these carry d
 current members. Users without an open socket get nothing; they load history over HTTP when they next open
 the room (2.5.6).
 - `{"type": "message_created", "message": Message}`
-- `{"type": "message_updated", "message": Message}`: after an edit.
+- `{"type": "message_updated", "message": Message}`: after an edit. Clients also update the quote in loaded
+  replies to that message.
 - `{"type": "message_deleted", "room_id": int, "message_id": int}`. Clients also drop the quote from
   loaded replies to that message.
 

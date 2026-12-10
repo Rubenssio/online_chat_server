@@ -1,7 +1,7 @@
 """Chat rooms: create, catalog, join/leave, roles, bans, invitations (requirements 2.4.x; docs/api.md M03).
 
-Authorization lives here, next to each route: `_load` decides whether the room is visible to the caller
-(private rooms do not exist for non-members), then `_require` checks the role. Every request that changes
+Authorization lives here, next to each route: `load_room` decides whether the room is visible to the caller
+(private rooms do not exist for non-members), then `require_role` checks the role. Every request that changes
 membership, roles, bans or invitations locks the room row first, so such requests on one room run one at a
 time and cannot interleave (for example a join racing a ban).
 """
@@ -202,13 +202,26 @@ class Access:
         return _role(self.room, self.me, self.member.is_admin)
 
 
-async def _load(
-    db: AsyncSession, room_id: int, me: int, *, lock: bool = False, allow_invited: bool = False
+async def load_room(
+    db: AsyncSession,
+    room_id: int,
+    me: int,
+    *,
+    lock: bool = False,
+    shared_lock: bool = False,
+    allow_invited: bool = False,
 ) -> Access:
-    """The room if the caller may see it, else 404. `lock` takes the room row lock for a change."""
+    """The room if the caller may see it, else 404.
+
+    `lock` takes the room row lock for a membership/role/ban change. `shared_lock` (FOR SHARE) is for
+    message writes: they run in parallel with each other but wait for, and block, membership changes, so
+    nobody posts in a room after their ban has committed.
+    """
     stmt = select(Room).where(Room.id == room_id)
     if lock:
         stmt = stmt.with_for_update()
+    elif shared_lock:
+        stmt = stmt.with_for_update(read=True)
     room = await db.scalar(stmt)
     if room is None:
         raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
@@ -222,7 +235,7 @@ async def _load(
     return Access(room=room, member=member, me=me)
 
 
-def _require(access: Access, needed: Role) -> None:
+def require_role(access: Access, needed: Role) -> None:
     role = access.role
     if role is None:
         raise _error(status.HTTP_403_FORBIDDEN, "not_a_member")
@@ -245,13 +258,13 @@ async def _get_member(db: AsyncSession, room_id: int, user_id: int) -> RoomMembe
     )
 
 
-async def _member_ids(db: AsyncSession, room_id: int) -> list[int]:
+async def member_ids(db: AsyncSession, room_id: int) -> list[int]:
     return list(await db.scalars(select(RoomMember.user_id).where(RoomMember.room_id == room_id)))
 
 
 async def _room_changed(db: AsyncSession, hub: Realtime, room_id: int) -> None:
     """Tell every current member to refetch the room (after the change is committed)."""
-    hub.notify(await _member_ids(db, room_id), {"type": "room_changed", "room_id": room_id})
+    hub.notify(await member_ids(db, room_id), {"type": "room_changed", "room_id": room_id})
 
 
 def _room_removed(hub: Realtime, user_ids: list[int], room_id: int, reason: str) -> None:
@@ -321,14 +334,14 @@ async def my_rooms(auth: Auth, db: Db) -> list[RoomOut]:
 
 @router.get("/rooms/{room_id}")
 async def get_room(room_id: Id, auth: Auth, db: Db) -> RoomOut:
-    await _load(db, room_id, auth.user.id)
+    await load_room(db, room_id, auth.user.id)
     return await _room_out(db, room_id, auth.user.id)
 
 
 @router.patch("/rooms/{room_id}")
 async def update_room(room_id: Id, body: RoomPatch, auth: Auth, db: Db, hub: Hub) -> RoomOut:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "owner")
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "owner")
     room = access.room
     if body.name is not None:
         room.name = body.name
@@ -347,9 +360,9 @@ async def update_room(room_id: Id, body: RoomPatch, auth: Auth, db: Db, hub: Hub
 
 @router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "owner")
-    members = await _member_ids(db, room_id)
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "owner")
+    members = await member_ids(db, room_id)
     invitees = list(await db.scalars(select(RoomInvitation.user_id).where(RoomInvitation.room_id == room_id)))
     # Memberships, bans and invitations go with it (ON DELETE CASCADE); messages and files will too.
     await db.execute(delete(Room).where(Room.id == room_id))
@@ -364,7 +377,7 @@ async def delete_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
 @router.post("/rooms/{room_id}/join")
 async def join_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> RoomOut:
     me = auth.user.id
-    access = await _load(db, room_id, me, lock=True, allow_invited=True)
+    access = await load_room(db, room_id, me, lock=True, allow_invited=True)
     if access.member is None:
         banned = await db.scalar(
             select(RoomBan.user_id).where(RoomBan.room_id == room_id, RoomBan.user_id == me)
@@ -387,8 +400,8 @@ async def join_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> RoomOut:
 @router.post("/rooms/{room_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
 async def leave_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
     me = auth.user.id
-    access = await _load(db, room_id, me, lock=True)
-    _require(access, "member")
+    access = await load_room(db, room_id, me, lock=True)
+    require_role(access, "member")
     if access.room.owner_id == me:
         raise _error(status.HTTP_409_CONFLICT, "owner_cannot_leave")
     await db.execute(delete(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == me))
@@ -399,8 +412,8 @@ async def leave_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
 
 @router.get("/rooms/{room_id}/members")
 async def list_members(room_id: Id, auth: Auth, db: Db) -> list[MemberOut]:
-    access = await _load(db, room_id, auth.user.id)
-    _require(access, "member")
+    access = await load_room(db, room_id, auth.user.id)
+    require_role(access, "member")
     rows = (
         await db.execute(
             select(RoomMember, User.username)
@@ -464,8 +477,8 @@ async def _ban(db: AsyncSession, hub: Hub, room_id: int, target_id: int, actor_i
 
 @router.delete("/rooms/{room_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_member(room_id: Id, user_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "admin")
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "admin")
     target = await _check_target(db, access, user_id)
     if target is None:
         raise _error(status.HTTP_404_NOT_FOUND, "member_not_found")
@@ -474,8 +487,8 @@ async def remove_member(room_id: Id, user_id: Id, auth: Auth, db: Db, hub: Hub) 
 
 @router.get("/rooms/{room_id}/bans")
 async def list_bans(room_id: Id, auth: Auth, db: Db) -> list[BanOut]:
-    access = await _load(db, room_id, auth.user.id)
-    _require(access, "admin")
+    access = await load_room(db, room_id, auth.user.id)
+    require_role(access, "admin")
     banned = aliased(User)
     by = aliased(User)
     rows = (
@@ -501,8 +514,8 @@ async def list_bans(room_id: Id, auth: Auth, db: Db) -> list[BanOut]:
 
 @router.post("/rooms/{room_id}/bans", status_code=status.HTTP_204_NO_CONTENT)
 async def ban_user(room_id: Id, body: BanCreate, auth: Auth, db: Db, hub: Hub) -> None:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "admin")
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "admin")
     await _check_target(db, access, body.user_id)
     if await db.get(User, body.user_id) is None:
         raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
@@ -511,8 +524,8 @@ async def ban_user(room_id: Id, body: BanCreate, auth: Auth, db: Db, hub: Hub) -
 
 @router.delete("/rooms/{room_id}/bans/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def unban_user(room_id: Id, user_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "admin")
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "admin")
     removed = await db.scalar(
         delete(RoomBan)
         .where(RoomBan.room_id == room_id, RoomBan.user_id == user_id)
@@ -537,8 +550,8 @@ async def remove_admin(room_id: Id, user_id: Id, auth: Auth, db: Db, hub: Hub) -
 async def _set_admin(
     room_id: int, user_id: int, auth: Auth, db: AsyncSession, hub: Realtime, *, is_admin: bool
 ) -> None:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "admin")
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "admin")
     if not is_admin and user_id == access.room.owner_id:
         raise _error(status.HTTP_403_FORBIDDEN, "cannot_target_owner")
     target = await _get_member(db, room_id, user_id)
@@ -556,8 +569,8 @@ async def _set_admin(
 
 @router.post("/rooms/{room_id}/invitations", status_code=status.HTTP_204_NO_CONTENT)
 async def invite(room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: Hub) -> None:
-    access = await _load(db, room_id, auth.user.id, lock=True)
-    _require(access, "member")
+    access = await load_room(db, room_id, auth.user.id, lock=True)
+    require_role(access, "member")
     if access.room.is_public:
         raise _error(status.HTTP_409_CONFLICT, "room_not_private")
     target = await db.scalar(select(User).where(func.lower(User.username) == body.username.strip().lower()))
