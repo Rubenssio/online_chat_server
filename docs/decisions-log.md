@@ -120,3 +120,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   no reconnect after 4403; reader errors logged). Round 2 MERGE with one more finding (cleanup skipped if
   the re-check query fails), fixed too. The rest are in `docs/followups.md`.
 - [routine] CI caught a flaky UI test (socket looked up before the effect opened it); tests now wait for it.
+- [routine] Released v0.3.0: PR #7 dev -> main, tag on the merge commit ea073f3.
