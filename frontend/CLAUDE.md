@@ -18,3 +18,6 @@ The why and the gotchas.
   real socket. Drive it with `FakeWebSocket.latest().serverSend(...)` / `serverClose(code)` inside `act`.
 - The CSP has no `'unsafe-eval'`, so Playwright's `page.waitForFunction` fails against the real app. In
   e2e scripts poll with `page.evaluate` from Node instead.
+- Server pushes about rooms are refetch hints. Listen with `useRealtime().subscribe(listener)` and refetch
+  through the API; also refetch on `ready` (sent after every reconnect), because hints sent while the socket
+  was down are lost.
