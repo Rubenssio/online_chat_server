@@ -23,6 +23,7 @@ All routes are under `/api`. Bodies are JSON. Milestones append sections here.
   | `POST /api/auth/password/forgot` | 5 per 15 min |
   | `POST /api/auth/password/reset` | 10 per 60 s |
   | `POST /api/auth/password/change` | 10 per 60 s |
+  | `POST /api/auth/account/delete` | 10 per 60 s |
 
   Every request counts, successful or not.
 
@@ -108,8 +109,8 @@ objects with a `"type"` field. Unknown fields are ignored.
 | `4403` | `Origin` not allowed. |
 | `1009` | A frame larger than 64 KiB. |
 
-When a session ends (`POST /api/auth/logout`, `DELETE /api/sessions/{id}`, `POST /api/auth/password/reset`),
-every open socket of that session (or, for a reset, of that user) is closed with `4401` before the HTTP
+When a session ends (`POST /api/auth/logout`, `DELETE /api/sessions/{id}`, `POST /api/auth/password/reset`,
+`POST /api/auth/account/delete`), every open socket of that session (or, for a reset or a deletion, of that user) is closed with `4401` before the HTTP
 response is sent. Sockets of other sessions are not affected.
 
 ### Client -> server
@@ -580,3 +581,40 @@ the count is `0`. Errors: `409 cannot_target_self`, `404 user_not_found`.
 - New messages need no extra frame: a client counts `message_created` frames from other authors for chats it
   is not showing, and refetches `GET /api/unread` after `ready` (frames sent while it was offline are lost) and
   after a `message_deleted` in a chat whose count is above 0.
+
+## M08 Account deletion and consistency
+
+### `POST /api/auth/account/delete` *auth*
+Body `{"password": str}` (at most 128 characters, else `422`). Deletes the caller's account (2.1.5).
+`204`, and clears the cookie. Errors, in this order: `401 not_authenticated`, `422`, `400 invalid_password`
+(nothing changes). Rate limit: 10 per 60 s per IP, like the other password checks.
+
+Effects, all in one transaction:
+- **Account**: the user row is removed. The email and username are free again for a new registration. Every
+  session of the user ends (the cookie of every browser stops working) and every open socket of the user is
+  closed with `4401`, as after a password reset. Other users see the user go `offline`.
+- **Owned rooms** are deleted exactly like `DELETE /api/rooms/{id}` (2.4.6): all their messages, attachments
+  and stored files are deleted permanently; members get `room_removed` with `reason: "deleted"`, users with a
+  pending invitation get `invitations_changed`.
+- **Other rooms**: the membership (and with it any admin role) is removed (2.1.5). The user's messages there
+  stay, with `author: null` (shown as "deleted user"); files they uploaded there stay downloadable for the
+  room's members (2.6.5). Bans the user placed stay, with `banned_by: null`; invitations they sent stay, with
+  `invited_by: null`. Bans *of* the user and invitations *to* the user are removed. Remaining members get
+  `room_changed` for each such room.
+- **Contacts**: friendships, friend requests (both directions) and user bans (both directions) are removed.
+  **Personal dialogs** of the user are deleted with all their messages, attachments and stored files (a
+  dialog has exactly two participants and cannot outlive one of them). Each other user affected by any of these
+  gets `contacts_changed`.
+- Afterwards the user's id answers like an unknown user: `GET /api/dialogs/{id}` and friend requests by the old
+  username give `404 user_not_found`, and the user is no longer listed among any room's members.
+
+### Consistency (3.6)
+- A request racing with an account deletion either completes before it (and its effects are then removed by
+  the deletion, as above) or fails as if the account were already gone: `404 user_not_found` for contact and
+  dialog requests that target the deleted user, `404 room_not_found` for requests on a room it owned. It never
+  fails with `500`, and it never leaves a row that refers to the deleted account.
+- A request racing with a room deletion or a ban fails with the same error it would get afterwards
+  (`404 room_not_found`, `403 not_a_member`, `403 banned_from_room`), and an upload refused this way leaves no
+  stored file behind.
+- `POST /api/rooms/{id}/invitations` and a user ban between the inviter and the invitee are serialized: once a
+  ban by the invitee has committed, no invitation from the banned user to them can commit (`403 blocked`).
