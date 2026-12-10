@@ -55,8 +55,9 @@ attachments, read markers.
 ## Authentication (ADR 0002)
 
 - Cookie `chat_session`: 256-bit random token, `HttpOnly`, `SameSite=Lax`, `Secure` when `COOKIE_SECURE`.
-  "Keep me signed in" sets `Max-Age` (30 days); unchecked gives a browser-session cookie. The server-side
-  lifetime is the same either way.
+  "Keep me signed in" sets `Max-Age` (30 days), re-sent whenever `last_seen_at` is refreshed so active users
+  stay signed in; unchecked gives a browser-session cookie. The server-side lifetime is the same either way.
+- Reset mail is sent as a background task after the response, so response time does not reveal accounts.
 - Sign out deletes only the current session row. The sessions screen deletes any one of the user's rows.
 - Password reset: a single-use token mailed as `PUBLIC_URL/reset-password?token=...`; using it signs out all
   sessions. `forgot` answers the same for known and unknown emails.

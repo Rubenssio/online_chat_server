@@ -83,4 +83,5 @@ the cookie. `404 session_not_found` if it does not exist or belongs to another u
 
 ### Session lifetime
 A session expires 30 days after it was last used (`SESSION_TTL_DAYS`). There is no inactivity logout
-shorter than that (3.5).
+shorter than that (3.5). For `remember=true` sessions the cookie is re-sent with a fresh `Max-Age` when the
+server refreshes the last-used time (at most once a minute), so the browser's expiry slides too.

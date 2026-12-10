@@ -3,9 +3,10 @@
 import logging
 import re
 from datetime import datetime, timedelta
+from email.message import EmailMessage
 from typing import Annotated, Self
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -175,7 +176,7 @@ async def change_password(body: PasswordChangeIn, auth: Auth, db: Db) -> None:
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(rate_limit("password_forgot", 5, 15 * 60))],
 )
-async def forgot_password(body: ForgotIn, request: Request, db: Db) -> ForgotOut:
+async def forgot_password(body: ForgotIn, request: Request, background: BackgroundTasks, db: Db) -> ForgotOut:
     settings = get_settings()
     user = await db.scalar(select(User).where(User.email == body.email))
     if user is not None:
@@ -201,13 +202,17 @@ async def forgot_password(body: ForgotIn, request: Request, db: Db) -> ForgotOut
                 "If it was not you, ignore this mail; your password stays the same.\n"
             ),
         )
-        mailer: Mailer = request.app.state.mailer
-        try:
-            await mailer.send(message)
-        except Exception:
-            # Same answer either way (no account enumeration); the log does not contain the token.
-            logger.exception("sending password reset mail failed")
+        # Send after responding: a slow SMTP server must not reveal, by timing, that the email exists.
+        background.add_task(_send_quietly, request.app.state.mailer, message)
     return ForgotOut(dev_mailbox_url=settings.dev_mailbox_url or None)
+
+
+async def _send_quietly(mailer: Mailer, message: EmailMessage) -> None:
+    try:
+        await mailer.send(message)
+    except Exception:
+        # The log does not contain the token.
+        logger.exception("sending password reset mail failed")
 
 
 @router.post(

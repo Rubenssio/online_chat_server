@@ -94,3 +94,42 @@ async def test_3_5_session_expires_only_after_ttl_without_use(client: httpx.Asyn
     response = await client.get("/api/auth/me")
     assert response.status_code == 401
     assert response.json() == {"detail": "not_authenticated"}
+
+
+async def _age_sessions_minutes(minutes: int) -> None:
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(UserSession).values(last_seen_at=UserSession.last_seen_at - timedelta(minutes=minutes))
+        )
+        await db.commit()
+
+
+async def test_3_5_persistent_cookie_slides_with_use(client: httpx.AsyncClient) -> None:
+    """A "keep me signed in" cookie is re-sent with a fresh Max-Age when the session is used."""
+    await client.post(
+        "/api/auth/register", json={"email": "s@example.com", "username": "slider", "password": "s3cret-pass"}
+    )
+    await _age_sessions_minutes(5)
+    response = await client.get("/api/auth/me")
+    assert response.status_code == 200
+    cookie = response.headers.get("set-cookie", "")
+    assert cookie.startswith("chat_session=")
+    assert f"Max-Age={30 * 86400}" in cookie
+    # Within a minute of the last refresh nothing is re-sent.
+    assert "set-cookie" not in (await client.get("/api/auth/me")).headers
+
+
+async def test_3_5_browser_session_cookie_is_not_made_persistent(client: httpx.AsyncClient) -> None:
+    """Without "keep me signed in" the cookie is not turned into a persistent one on use."""
+    await client.post(
+        "/api/auth/register", json={"email": "t@example.com", "username": "temp", "password": "s3cret-pass"}
+    )
+    client.cookies.clear()
+    login = await client.post(
+        "/api/auth/login", json={"email": "t@example.com", "password": "s3cret-pass", "remember": False}
+    )
+    assert login.status_code == 200
+    await _age_sessions_minutes(5)
+    response = await client.get("/api/auth/me")
+    assert response.status_code == 200
+    assert "set-cookie" not in response.headers

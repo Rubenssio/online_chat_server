@@ -67,26 +67,31 @@ async def start_session(
     db: AsyncSession, request: Request, response: Response, user: User, *, remember: bool
 ) -> UserSession:
     """Create a session row for this browser and set the cookie."""
-    settings = get_settings()
     token = new_token()
     session = UserSession(
         user_id=user.id,
         token_hash=hash_token(token),
         user_agent=request.headers.get("user-agent", "")[:512],
         ip=request.client.host if request.client else None,
+        persistent=remember,
     )
     db.add(session)
     await db.flush()
+    _set_cookie(response, token, persistent=remember)
+    return session
+
+
+def _set_cookie(response: Response, token: str, *, persistent: bool) -> None:
+    settings = get_settings()
     response.set_cookie(
         COOKIE_NAME,
         token,
-        max_age=settings.session_ttl_days * 86400 if remember else None,
+        max_age=settings.session_ttl_days * 86400 if persistent else None,
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
         path="/",
     )
-    return session
 
 
 def clear_cookie(response: Response) -> None:
@@ -103,7 +108,7 @@ class CurrentAuth:
 
 
 async def get_current_auth(
-    request: Request, db: Annotated[AsyncSession, Depends(get_session)]
+    request: Request, response: Response, db: Annotated[AsyncSession, Depends(get_session)]
 ) -> CurrentAuth:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
@@ -127,6 +132,9 @@ async def get_current_auth(
     if now - session.last_seen_at >= LAST_SEEN_RESOLUTION:
         session.last_seen_at = now
         await db.commit()
+        if session.persistent:
+            # Slide the browser's expiry along with the server's, so active users stay signed in (3.5).
+            _set_cookie(response, token, persistent=True)
     return CurrentAuth(user=user, session=session)
 
 
