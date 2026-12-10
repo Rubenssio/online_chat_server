@@ -14,8 +14,9 @@ Requirement IDs refer to `docs/requirements.md`.
   README, `docs/architecture.md`, ADRs for the stack decisions in CLAUDE.md, area CLAUDE.md files,
   fill in a "Commands" section in the root CLAUDE.md. Create `.gitignore` entries as needed.
   Done 2026-12-10: PR #2; stack runs with `docker compose up`, health shown in UI, CI green, ADRs 0001-0005.
-- [ ] M01 Accounts and sessions (v0.2.0). 2.1.1-2.1.4, 2.2.4, 3.5. Register, sign in/out, persistent login,
+- [x] M01 Accounts and sessions (v0.2.0). 2.1.1-2.1.4, 2.2.4, 3.5. Register, sign in/out, persistent login,
   password change, password reset through Mailpit, active sessions screen with browser/IP and revoke.
+  Done 2026-12-11: PR #4; 124 backend + 22 UI tests, e2e scenario through real Mailpit; API in `docs/api.md`.
 - [ ] M02 Realtime and presence (v0.3.0). 2.2.1-2.2.3, 2.7.2, 3.2. WebSocket gateway, multi-tab
   online/AFK/offline, propagation under 2 seconds.
 - [ ] M03 Rooms (v0.4.0). 2.4.1-2.4.9, 4.5. Create, public catalog with search, join/leave, private rooms

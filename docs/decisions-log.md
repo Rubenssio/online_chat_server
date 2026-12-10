@@ -82,3 +82,6 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Alembic template now emits modern typing so migrations pass ruff unchanged.
 - [routine] E2E scenario as a plain Node script with the `playwright` library (`frontend/e2e/`), run in the
   Playwright image on the compose network against real Mailpit. A full `@playwright/test` suite is M09 work.
+- [routine] Review of PR #4: round 1 MERGE with 5 non-blocking findings. Fixed two at once because they touch
+  requirements (remembered cookie now slides with use, 3.5; reset mail sent after the response, no timing
+  leak); the rest are in `docs/followups.md`. Round 2 MERGE.

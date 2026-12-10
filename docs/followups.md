@@ -14,3 +14,7 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M10] Register race: tell `username_taken` from `email_taken` by constraint name (`exc.orig` diag), not by
   searching the error text (source: PR #4).
 - [M09] Frontend bundle is over 500 kB; split routes with `React.lazy` (source: vite build warning, M01).
+- [M10] Sign out / revoke-current can send two `Set-Cookie` headers (refresh, then delete) when the session's
+  last-used time was due for refresh; harmless, untidy (source: PR #4 round 2).
+- [M10] Alembic post-write hook `ruff check --fix` errors on unfixable findings although the revision is
+  written; consider `--exit-zero` (source: PR #4 round 2).
