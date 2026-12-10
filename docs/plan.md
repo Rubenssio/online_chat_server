@@ -29,8 +29,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M05 Contacts and personal dialogs (v0.6.0). 2.3.1-2.3.6, 2.5.1. Friend requests, confirmation,
   removal, user-to-user ban with frozen history, personal chats on the same chat model.
   Done 2026-12-11: PR #12; 653 backend + 83 UI tests, e2e with three browsers through nginx (15 checks).
-- [ ] M06 Attachments (v0.7.0). 2.6.1-2.6.5, 3.4. Upload button and paste, 20 MB / 3 MB limits, original
+- [x] M06 Attachments (v0.7.0). 2.6.1-2.6.5, 3.4. Upload button and paste, 20 MB / 3 MB limits, original
   file name, comment, access control, deletion with the room.
+  Done 2026-12-11: PR #14; 795 backend + 88 UI tests, e2e with two browsers through nginx (15 checks, real paste).
 - [ ] M07 Unread indicators (v0.8.0). 2.7.1, 4.4. Per-room and per-contact, cleared on open, delivery to
   users who were offline.
 - [ ] M08 Account deletion and consistency (v0.9.0). 2.1.5, 2.4.6, 3.6. Cascades, audit of membership,

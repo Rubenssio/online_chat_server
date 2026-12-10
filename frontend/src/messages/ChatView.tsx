@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Alert, Box, Button, Paper, Typography } from "@mui/material";
 
-import type { ChatTarget, Message } from "../api/messages";
+import type { ChatTarget, Message, Outgoing } from "../api/messages";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useRealtime } from "../realtime/RealtimeContext";
 import { MessageComposer } from "./MessageComposer";
@@ -99,10 +99,10 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
     setShowJump(false);
   }
 
-  async function send(text: string, replyToId: number | null) {
+  async function send(text: string, replyToId: number | null, outgoing?: Outgoing) {
     stickOnce.current = true; // your own message always scrolls into view
     try {
-      return await chat.send(text, replyToId);
+      return await chat.send(text, replyToId, outgoing);
     } catch (err) {
       stickOnce.current = false;
       throw err;

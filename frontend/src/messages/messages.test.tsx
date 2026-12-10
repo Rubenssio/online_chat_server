@@ -48,6 +48,7 @@ function msg(id: number, overrides: Partial<Message> = {}): Message {
     created_at: "2026-12-10T10:21:00Z",
     edited_at: null,
     reply_to: null,
+    attachment: null,
     ...overrides,
   };
 }
@@ -95,7 +96,7 @@ describe("history (2.5.6, 2.5.3, 2.5.4)", () => {
     api([
       msg(1, { text: "Hello team" }),
       msg(2, { author: ME, text: "line one\nline two", edited_at: "2026-12-10T10:30:00Z" }),
-      msg(3, { author: null, text: "from a gone account", reply_to: { id: 1, author: BOB, text: "Hello team" } }),
+      msg(3, { author: null, text: "from a gone account", reply_to: { id: 1, author: BOB, text: "Hello team", attachment_name: null } }),
     ]);
     renderApp("/rooms/10");
     const list = await messageList();
@@ -191,7 +192,7 @@ describe("reply, edit, delete (2.5.3-2.5.5, 4.5)", () => {
     const fetchMock = api([msg(1, { text: "Hello team" })], {
       "POST /api/rooms/10/messages": {
         status: 201,
-        body: msg(2, { author: ME, text: "hi!", reply_to: { id: 1, author: BOB, text: "Hello team" } }),
+        body: msg(2, { author: ME, text: "hi!", reply_to: { id: 1, author: BOB, text: "Hello team", attachment_name: null } }),
       },
     });
     renderApp("/rooms/10");
@@ -255,7 +256,7 @@ describe("live updates (2.5.6, 3.2)", () => {
     const socket = await socketReady();
 
     act(() => {
-      socket.serverSend({ type: "message_created", message: msg(3, { text: "third", reply_to: { id: 1, author: BOB, text: "Hello team" } }) });
+      socket.serverSend({ type: "message_created", message: msg(3, { text: "third", reply_to: { id: 1, author: BOB, text: "Hello team", attachment_name: null } }) });
       socket.serverSend({ type: "message_created", message: msg(2, { text: "second" }) }); // out of order
       socket.serverSend({ type: "message_created", message: msg(9, { room_id: 99, text: "other room" }) });
     });
@@ -350,5 +351,103 @@ describe("infinite scroll and autoscroll (4.2)", () => {
     expect(region.scrollTop).toBe(300);
     await userEvent.setup().click(screen.getByRole("button", { name: "Jump to newest" }));
     expect(region.scrollTop).toBe(1200);
+  });
+});
+
+describe("attachments (2.6.1-2.6.3, 4.3)", () => {
+  const DOC = { id: 7, filename: "spec-v3.pdf", size: 2048, content_type: "application/octet-stream", is_image: false, comment: "latest requirements" };
+  const PIC = { id: 8, filename: "cat.png", size: 100, content_type: "image/png", is_image: true, comment: "" };
+
+  function formOf(fetchMock: ReturnType<typeof stubApi>, key: string): FormData {
+    const body = callInit(fetchMock, key)?.body;
+    if (!(body instanceof FormData)) throw new Error("not a multipart body");
+    return body;
+  }
+
+  it("attaches a file with the Attach button, with a comment, and sends it without text", async () => {
+    const fetchMock = api([], {
+      "POST /api/rooms/10/attachments": { status: 201, body: msg(5, { author: ME, text: "", attachment: DOC }) },
+    });
+    renderApp("/rooms/10");
+    await screen.findByText("No messages yet. Say hello!");
+    const user = userEvent.setup();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.upload(screen.getByLabelText("Choose a file to attach"), new File(["%PDF"], "spec-v3.pdf", { type: "application/pdf" }));
+    expect(screen.getByLabelText("Attached file spec-v3.pdf")).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Comment on the file (optional)" }), "latest requirements");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(callInit(fetchMock, "POST /api/rooms/10/attachments")).toBeDefined());
+    const form = formOf(fetchMock, "POST /api/rooms/10/attachments");
+    expect((form.get("file") as File).name).toBe("spec-v3.pdf");
+    expect(form.get("comment")).toBe("latest requirements");
+    expect(form.get("text")).toBeNull();
+    expect(form.get("reply_to_id")).toBeNull();
+    // Multipart: the browser sets Content-Type with the boundary; the CSRF header is still sent.
+    expect(callInit(fetchMock, "POST /api/rooms/10/attachments")?.headers).toEqual({ "X-CSRF-Protection": "1" });
+    const link = await within(await messageList()).findByRole("link", { name: /spec-v3\.pdf/ });
+    expect(link).toHaveAttribute("href", "/api/attachments/7");
+    expect(screen.queryByLabelText("Attached file spec-v3.pdf")).not.toBeInTheDocument();
+  });
+
+  it("a pasted image becomes the attachment, and text is sent with it", async () => {
+    const fetchMock = api([], {
+      "POST /api/rooms/10/attachments": { status: 201, body: msg(5, { author: ME, text: "look", attachment: PIC }) },
+    });
+    renderApp("/rooms/10");
+    await screen.findByText("No messages yet. Say hello!");
+    const input = screen.getByRole("textbox", { name: "Message" });
+    const pasted = new File(["\x89PNG"], "image.png", { type: "image/png" });
+    fireEvent.paste(input, { clipboardData: { files: [pasted], getData: () => "" } });
+    expect(await screen.findByLabelText("Attached file image.png")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(input, "look{Enter}");
+    await waitFor(() => expect(callInit(fetchMock, "POST /api/rooms/10/attachments")).toBeDefined());
+    const form = formOf(fetchMock, "POST /api/rooms/10/attachments");
+    expect(form.get("text")).toBe("look");
+    expect((form.get("file") as File).name).toBe("image.png");
+    const image = await screen.findByRole("img", { name: "cat.png" });
+    expect(image).toHaveAttribute("src", "/api/attachments/8");
+  });
+
+  it("warns about an image over 3 MB before sending, and can remove the file", async () => {
+    api([]);
+    renderApp("/rooms/10");
+    await screen.findByText("No messages yet. Say hello!");
+    const user = userEvent.setup();
+    const big = new File(["x"], "huge.jpg", { type: "image/jpeg" });
+    // Claim the size instead of allocating 3 MB, which slows the whole parallel suite.
+    Object.defineProperty(big, "size", { value: 3 * 1024 * 1024 + 1 });
+    await user.upload(screen.getByLabelText("Choose a file to attach"), big);
+    expect(screen.getByText("Images can be at most 3 MB.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Remove file" }));
+    expect(screen.queryByLabelText("Attached file huge.jpg")).not.toBeInTheDocument();
+  });
+
+  it("shows the server's refusal and keeps the file", async () => {
+    api([], { "POST /api/rooms/10/attachments": { status: 413, body: { detail: "file_too_large" } } });
+    renderApp("/rooms/10");
+    await screen.findByText("No messages yet. Say hello!");
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText("Choose a file to attach"), new File(["x"], "a.bin"));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Files can be at most 20 MB.");
+    expect(screen.getByLabelText("Attached file a.bin")).toBeInTheDocument();
+  });
+
+  it("shows files with name, size and comment, images inline, and quotes of file-only messages", async () => {
+    api([
+      msg(1, { text: "", attachment: DOC }),
+      msg(2, { text: "a picture", attachment: PIC }),
+      msg(3, { text: "about that file", reply_to: { id: 1, author: BOB, text: "", attachment_name: "spec-v3.pdf" } }),
+    ]);
+    renderApp("/rooms/10");
+    const list = await messageList();
+    const link = await within(list).findByRole("link", { name: /📎 spec-v3\.pdf/ });
+    expect(link).toHaveAttribute("download", "spec-v3.pdf");
+    expect(within(list).getByText("(2 KB)")).toBeInTheDocument();
+    expect(within(list).getByText("comment: latest requirements")).toBeInTheDocument();
+    expect(within(list).getByRole("img", { name: "cat.png" })).toHaveAttribute("src", "/api/attachments/8");
+    expect(within(item("about that file")).getByLabelText("Quoted message from bob")).toHaveTextContent("📎 spec-v3.pdf");
   });
 });

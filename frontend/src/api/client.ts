@@ -25,10 +25,14 @@ function errorCode(body: unknown): string {
   return "unknown_error";
 }
 
-/** Calls the API and returns the parsed JSON body (or null for 204). Throws ApiError otherwise. */
+/**
+ * Calls the API and returns the parsed JSON body (or null for 204). Throws ApiError otherwise.
+ * A FormData body is sent as multipart (the browser sets the boundary); anything else as JSON.
+ */
 export async function apiRequest(method: string, path: string, body?: unknown): Promise<unknown> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (UNSAFE.has(method)) headers["X-CSRF-Protection"] = "1";
   let response: Response;
   try {
@@ -36,7 +40,7 @@ export async function apiRequest(method: string, path: string, body?: unknown): 
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "network_error");
@@ -89,6 +93,10 @@ const MESSAGES: Record<string, string> = {
   already_friends: "You are already friends.",
   blocked: "You cannot contact this user.",
   not_friends: "You can only message friends.",
+  empty_file: "The file is empty.",
+  file_too_large: "Files can be at most 20 MB.",
+  image_too_large: "Images can be at most 3 MB.",
+  attachment_not_found: "That file is no longer available.",
 };
 
 /** A sentence for the user describing an error from apiRequest. */

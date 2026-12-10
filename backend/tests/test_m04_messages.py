@@ -36,8 +36,8 @@ from tests.test_m03_rooms import (
     unban,
 )
 
-MESSAGE_KEYS = {"id", "room_id", "author", "text", "created_at", "edited_at", "reply_to"}
-REPLY_KEYS = {"id", "author", "text"}
+MESSAGE_KEYS = {"id", "room_id", "author", "text", "created_at", "edited_at", "reply_to", "attachment"}
+REPLY_KEYS = {"id", "author", "text", "attachment_name"}
 MAX_TEXT_BYTES = 3072  # 2.5.2: 3 KB, measured in UTF-8 bytes
 _UNSET: Any = object()
 
@@ -297,7 +297,7 @@ async def test_2_5_3_reply_carries_quote_of_original(make_client: ClientFactory)
     original = await send(alice, room["id"], "Hello team")
 
     reply = await send(bob, room["id"], "Hi Alice", reply_to_id=original["id"])
-    quote = {"id": original["id"], "author": alice.ref, "text": "Hello team"}
+    quote = {"id": original["id"], "author": alice.ref, "text": "Hello team", "attachment_name": None}
     assert reply["reply_to"] == quote
     assert reply["author"] == bob.ref
 
@@ -319,9 +319,19 @@ async def test_2_5_3_reply_to_own_message_and_to_a_reply(make_client: ClientFact
     room, (alice, bob) = await room_with(make_client, "alice", "bob")
     first = await send(alice, room["id"], "first")
     own = await send(alice, room["id"], "self reply", reply_to_id=first["id"])
-    assert own["reply_to"] == {"id": first["id"], "author": alice.ref, "text": "first"}
+    assert own["reply_to"] == {
+        "id": first["id"],
+        "author": alice.ref,
+        "text": "first",
+        "attachment_name": None,
+    }
     nested = await send(bob, room["id"], "reply to reply", reply_to_id=own["id"])
-    assert nested["reply_to"] == {"id": own["id"], "author": alice.ref, "text": "self reply"}
+    assert nested["reply_to"] == {
+        "id": own["id"],
+        "author": alice.ref,
+        "text": "self reply",
+        "attachment_name": None,
+    }
 
 
 async def test_2_5_3_reply_to_unknown_message_is_404(make_client: ClientFactory) -> None:
@@ -371,7 +381,12 @@ async def test_2_5_3_quote_shows_current_text_after_edit(make_client: ClientFact
 
     expect(await edit_message(alice, room["id"], original["id"], "final"), 200)
     items = {m["id"]: m for m in await history_items(bob, room["id"])}
-    assert items[reply["id"]]["reply_to"] == {"id": original["id"], "author": alice.ref, "text": "final"}
+    assert items[reply["id"]]["reply_to"] == {
+        "id": original["id"],
+        "author": alice.ref,
+        "text": "final",
+        "attachment_name": None,
+    }
 
 
 async def test_2_5_3_reply_stays_and_quote_becomes_null_when_original_deleted(
@@ -430,7 +445,12 @@ async def test_2_5_4_edit_keeps_reply_reference(make_client: ClientFactory) -> N
     original = await send(alice, room["id"], "question")
     reply = await send(bob, room["id"], "answr", reply_to_id=original["id"])
     edited: Json = expect(await edit_message(bob, room["id"], reply["id"], "answer"), 200)
-    assert edited["reply_to"] == {"id": original["id"], "author": alice.ref, "text": "question"}
+    assert edited["reply_to"] == {
+        "id": original["id"],
+        "author": alice.ref,
+        "text": "question",
+        "attachment_name": None,
+    }
 
 
 async def test_2_5_4_edit_applies_text_rules(make_client: ClientFactory) -> None:

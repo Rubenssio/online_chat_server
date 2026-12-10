@@ -282,7 +282,12 @@ async def test_2_5_3_dialog_reply_frame_carries_quote(app: FastAPI, make_client:
         started = now()
         reply = await dm(bob, alice, "answer", reply_to_id=original["id"])
         await expect_dm_frame(alice_ws, "message_created", reply, bob.id, started)
-        assert reply["reply_to"] == {"id": original["id"], "author": alice.ref, "text": "question"}
+        assert reply["reply_to"] == {
+            "id": original["id"],
+            "author": alice.ref,
+            "text": "question",
+            "attachment_name": None,
+        }
 
 
 async def test_2_5_4_dialog_edit_reaches_both_with_peer_id(app: FastAPI, make_client: ClientFactory) -> None:

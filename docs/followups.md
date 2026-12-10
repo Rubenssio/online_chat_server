@@ -45,3 +45,14 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M07] Sidebar dialog list is not refetched for messages from already listed peers, so `last_message_id` and
   the "Other dialogs" order go stale until a reconnect or contact change; update from the frame when unread
   indicators land (source: PR #12 round 2).
+- [M10] Upload cancelled mid-copy leaves the stored file until the next startup sweep (the thread copy
+  finishes after the request is gone) (source: PR #14).
+- [M10] No rate limit or per-user quota on uploads; the multipart body (up to 25 MB) is spooled before the
+  auth check runs (source: PR #14).
+- [M08] Test a ban or room deletion landing between the upload's unlocked pre-check and its locked re-check:
+  refused, no file left (source: PR #14).
+- [M09] Downloads through nginx carry two CSP headers (nginx's and the backend's stricter one); browsers
+  enforce both. Note it in frontend/CLAUDE.md or hide the backend's in the `/api/` location (source: PR #14).
+- [M09] Pasting several files attaches only the first, silently; say so in the UI (source: PR #14).
+- [M10] An upload cancelled during the commit itself can leave a committed message whose file was just
+  removed by the cleanup (tiny window) (source: PR #14 round 2).

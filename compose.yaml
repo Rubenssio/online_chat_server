@@ -45,6 +45,10 @@ services:
       # Shown on the password-reset screen. Set it to an empty value when using real SMTP.
       DEV_MAILBOX_URL: ${DEV_MAILBOX_URL-http://localhost:8025}
       PRESENCE_AFK_SECONDS: ${PRESENCE_AFK_SECONDS:-60}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      # Attachments (requirement 3.4). Deleted only with `docker compose down -v`.
+      - uploads:/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -85,3 +89,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

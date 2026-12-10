@@ -135,7 +135,12 @@ async def test_2_5_3_reply_frame_carries_quote(app: FastAPI, make_client: Client
         started = now()
         reply = await send(bob, room["id"], "answer", reply_to_id=original["id"])
         frame = await expect_message_frame(alice_ws, "message_created", reply, started)
-        assert frame["message"]["reply_to"] == {"id": original["id"], "author": alice.ref, "text": "question"}
+        assert frame["message"]["reply_to"] == {
+            "id": original["id"],
+            "author": alice.ref,
+            "text": "question",
+            "attachment_name": None,
+        }
 
 
 async def test_3_2_private_room_messages_reach_members_only(app: FastAPI, make_client: ClientFactory) -> None:
@@ -329,7 +334,12 @@ async def test_2_5_6_messages_sent_while_offline_are_in_history_on_return(
         page = await history(carol, room["id"])
         assert page["items"] == [first, second, third]
         assert page["has_more"] is False
-        assert page["items"][1]["reply_to"] == {"id": first["id"], "author": alice.ref, "text": first["text"]}
+        assert page["items"][1]["reply_to"] == {
+            "id": first["id"],
+            "author": alice.ref,
+            "text": first["text"],
+            "attachment_name": None,
+        }
         assert page["items"][2]["text"] == "final"
 
 

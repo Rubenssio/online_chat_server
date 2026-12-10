@@ -18,6 +18,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
+# A fresh named volume copies this directory, owner included, so the app user can write uploads.
+RUN mkdir -p /data/uploads && chown app:app /data/uploads
 USER app
 EXPOSE 8000
 # Migrate, then serve. One process: presence and WebSocket registry live in memory (see ADR 0004).
