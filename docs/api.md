@@ -288,10 +288,12 @@ Message ids increase over time. Chronological order is id order, everywhere.
   (emoji, including zero-width joiner sequences) are allowed; control characters (Unicode Cc) other than
   `\n` and `\t` are not. Stored and returned exactly as sent after the line-ending change (not trimmed).
   Violations: `422`.
+  "Whitespace" is Unicode whitespace (`str.isspace`); invisible format characters such as U+200B are not
+  whitespace, so they count as content.
 - `reply_to_id`: optional `int` or `null`.
 
 ### Permissions and check order
-All routes are *auth*. Request bodies are validated first (`422`), then the room checks of M03 in the same
+All routes are *auth* (`401` comes first). Request bodies and query parameters are validated next (`422`), then the room checks of M03 in the same
 order: `404 room_not_found` (missing, or private and caller not a member), `403 not_a_member` (reading and
 writing need membership, also in public rooms), then the route's own checks. A user who loses membership
 (leave, removal, ban, room deletion) loses access to the room's messages at once (2.4.8).
@@ -306,14 +308,15 @@ writing need membership, also in public rooms), then the route's own checks. A u
 `200` with `{"items": [Message], "has_more": bool}`. `items` are in chronological order (oldest first).
 Without `before`: the newest `limit` messages. With `before` (a message id, need not exist): the newest
 `limit` messages with `id < before`. `has_more` is true when older messages exist beyond the returned ones.
-`limit` 1-100 (default 50). Keyset paging: stays fast with any amount of history (3.2, 3.3).
+`before` must be at least 1 and `limit` 1-100 (default 50), else `422`. Members see the whole history of
+the room, including messages from before they joined. Keyset paging: stays fast with any amount of history (3.2, 3.3).
 
 ### `POST /api/rooms/{id}/messages` (member)
 Body `{"text", "reply_to_id"?}`. `201` with `Message`. Errors after the room checks:
 `404 reply_not_found` (no message with that id in this room).
 
 ### `PATCH /api/rooms/{id}/messages/{message_id}` (author)
-Body `{"text"}`. `200` with `Message` (`edited_at` set). Errors after the room checks, in this order:
+Body `{"text"}`. `200` with `Message` (`edited_at` set, also when the text is unchanged). Errors after the room checks, in this order:
 `404 message_not_found` (no such message in this room), `403 not_author`.
 
 ### `DELETE /api/rooms/{id}/messages/{message_id}` (author or admin)
