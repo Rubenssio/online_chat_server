@@ -84,6 +84,11 @@ const MESSAGES: Record<string, string> = {
   reply_not_found: "The message you are replying to was deleted.",
   message_not_found: "That message no longer exists.",
   not_author: "Only the author can do that.",
+  friend_not_found: "You are not friends with this user.",
+  request_not_found: "That friend request no longer exists.",
+  already_friends: "You are already friends.",
+  blocked: "You cannot contact this user.",
+  not_friends: "You can only message friends.",
 };
 
 /** A sentence for the user describing an error from apiRequest. */

@@ -340,3 +340,128 @@ the room (2.5.6).
 Clients may receive frames out of id order (two senders at once) and should place messages by id. A frame
 for a message the client already has (its own send) replaces it. Frames sent while a socket was down are
 lost; after `ready` the client reloads the newest page.
+
+## M05 Contacts and personal dialogs
+
+All routes are *auth*. `UserRef` as in M03. Order of checks: `401`, then `422` (body and query validation),
+then the route's checks in the order listed.
+
+### Concepts
+- **Friendship** is symmetric: a pair of users is either friends or not (2.3.1).
+- **Friend request** goes from one user to another, with optional text (2.3.2). It becomes a friendship only
+  when the recipient accepts (2.3.3). At most one pending request exists per pair: if B already has a pending
+  request to A and A sends one to B, the two users become friends at once (both asked).
+- **User ban** is one-directional: A bans B (2.3.5). While either side has banned the other, the pair is
+  *blocked*: no friend requests either way, no new personal messages, and their dialog is frozen. A ban ends
+  the friendship and deletes pending requests between them, both ways. Unbanning does not restore the
+  friendship. A ban also stops new room invitations from the banned user to the banning user (the banning user
+  may still invite the banned one); invitations sent before the ban are not affected.
+- **Dialog**: the personal chat of two users (2.5.1), on the same message model as rooms. It is addressed by
+  the other participant's user id (the *peer*). It needs no creation: the first message creates it.
+  Each side reads the whole history at any time, also after unfriending or a ban (frozen history stays
+  visible). Writing (send, edit, delete) needs the pair to be friends and not blocked (2.3.5, 2.3.6).
+  Dialogs have no admins: only a message's author may edit or delete it.
+
+### Objects
+- `Friend`: `{"user": UserRef, "since": str}` (`since` = when the friendship started).
+- `FriendRequest`: `{"user": UserRef, "text": str, "created_at": str}`. `user` is the other side: the sender
+  in `incoming`, the recipient in `outgoing`. `text` is `""` when none was given.
+- `UserBan`: `{"user": UserRef, "created_at": str}` (a user the caller has banned).
+- `Dialog`: `{"peer": UserRef, "state": "active" | "not_friends" | "blocked", "last_message_id": int | null}`.
+  `state`: `blocked` if either side has banned the other, else `not_friends` if they are not friends, else
+  `active`. Only `active` dialogs accept writes. `last_message_id`: id of the newest message, `null` if none.
+- `Message`: as in M04. For a dialog message `room_id` is `null`.
+
+### Field rules
+- `username` (friend request target): matched case-insensitively; at most 64 characters, else `422`.
+- `text` (friend request): optional, default `""`; trimmed first, then at most 500 characters; no control
+  characters (Unicode Cc) other than `\n`; else `422`.
+- `user_id` in bodies: integer >= 1, else `422`. Path ids: integer >= 1, else `422`.
+
+### Friends and requests
+#### `GET /api/friends`
+`200` with `[Friend]`, ordered by username case-insensitively.
+
+#### `DELETE /api/friends/{user_id}`
+`204`. Ends the friendship for both sides (2.3.4). Their dialog stays readable (`not_friends`).
+Errors: `404 friend_not_found`.
+
+#### `GET /api/friend-requests`
+`200` with `{"incoming": [FriendRequest], "outgoing": [FriendRequest]}`, each newest first.
+
+#### `POST /api/friend-requests`
+Body `{"username", "text"?}`. Sends a request (by username from anywhere in the UI, also from a room's member
+list, 2.3.2). Errors, in this order: `404 user_not_found`, `409 cannot_target_self`, `403 blocked` (either side
+has banned the other), `409 already_friends`.
+- `201 {"status": "pending"}`: the request now exists (sending again while it is pending is a no-op that
+  keeps the original text and time).
+- `201 {"status": "friends"}`: the target had a pending request to the caller; both are now friends and that
+  request is gone.
+
+#### `POST /api/friend-requests/{user_id}/accept`
+Accepts the incoming request from `user_id`. `204`; the two are friends and the request is gone.
+Errors: `404 request_not_found`.
+
+#### `DELETE /api/friend-requests/{user_id}`
+`204`. Declines the incoming request from `user_id`, or cancels the caller's outgoing request to `user_id`
+(whichever exists). Errors: `404 request_not_found`.
+
+### User bans
+#### `GET /api/user-bans`
+`200` with `[UserBan]`: users the caller has banned, newest first.
+
+#### `POST /api/user-bans`
+Body `{"user_id"}`. `204`. Bans that user: ends the friendship and deletes pending requests between them, both
+ways. Banning an already banned user is a no-op `204` (the original time stays).
+Errors, in this order: `409 cannot_target_self`, `404 user_not_found`.
+
+#### `DELETE /api/user-bans/{user_id}`
+`204`. Removes the caller's ban of that user. They are not friends again. Errors: `404 ban_not_found`.
+
+### Dialogs
+In the routes below `{user_id}` is the peer. Checks first: `409 cannot_target_self` (peer is the caller),
+then `404 user_not_found` (no such user).
+
+#### `GET /api/dialogs`
+`200` with `[Dialog]`: every dialog of the caller that has at least one message, newest activity first
+(`last_message_id` descending). A dialog whose messages were all deleted is not listed.
+Message ids come from one sequence shared by rooms and dialogs.
+
+#### `GET /api/dialogs/{user_id}`
+`200` with `Dialog` (also when no message exists yet: `last_message_id` is `null`).
+
+#### `GET /api/dialogs/{user_id}/messages?before=&limit=`
+`200` with `{"items": [Message], "has_more": bool}`, exactly like room history in M04 (same paging, same
+validation). Allowed in every state (frozen history stays visible, 2.3.5). An empty page if no message exists.
+
+#### `POST /api/dialogs/{user_id}/messages`
+Body `{"text", "reply_to_id"?}` (field rules of M04). `201` with `Message`. Errors after the peer checks, in
+this order: `403 blocked`, `403 not_friends`, `404 reply_not_found` (no message with that id in this dialog).
+
+#### `PATCH /api/dialogs/{user_id}/messages/{message_id}`
+Body `{"text"}`. `200` with `Message`. Errors after the peer checks, in this order: `403 blocked`,
+`403 not_friends`, `404 message_not_found` (no such message in this dialog), `403 not_author`.
+
+#### `DELETE /api/dialogs/{user_id}/messages/{message_id}`
+`204`. Only the author may delete (no admins in dialogs). Errors as for `PATCH`.
+
+### Room invitations (change to M03)
+`POST /api/rooms/{id}/invitations` also fails with `403 blocked` when the invitee has banned the caller
+(checked after `404 user_not_found`, before `409 already_member`).
+
+### Consistency
+A ban and a message send between the same two users cannot interleave: once a ban has committed, no message
+from either of them to the other can commit (3.6). Friend requests, acceptance, removal and bans of one pair
+are serialized, so concurrent requests cannot leave a friendship next to a ban.
+
+### WebSocket frames (server -> client)
+- `{"type": "contacts_changed"}`: a refetch hint, sent to both users after any change to their friend
+  requests, friendship or bans (one user's ban list included). No data; the client refetches friends,
+  requests, bans and dialog state. Goes to every open socket of both users; it may also be sent after a
+  request that changed nothing (a repeated request or ban).
+- Dialog messages use the M04 frames, sent to every open socket of both participants (the author's own tabs
+  included), with an extra `peer_id`: the other participant *from the recipient's point of view*.
+  - `{"type": "message_created", "message": Message, "peer_id": int}` (`message.room_id` is `null`)
+  - `{"type": "message_updated", "message": Message, "peer_id": int}`
+  - `{"type": "message_deleted", "room_id": null, "peer_id": int, "message_id": int}`
+  Room frames are unchanged (no `peer_id`).

@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 
 import { Box } from "@mui/material";
 
+import { ContactsSidebar } from "../contacts/ContactsSidebar";
 import { RoomsSidebar } from "../rooms/RoomsSidebar";
 
 /**
- * Signed-in layout (4.1): the page in the centre, rooms (and later contacts) on the right.
+ * Signed-in layout (4.1): the page in the centre, rooms and contacts on the right.
  * `aside` replaces the default sidebar, e.g. the room view adds its member list below a compact room list.
  */
 export function ChatLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
@@ -20,8 +21,13 @@ export function ChatLayout({ children, aside }: { children: ReactNode; aside?: R
       }}
     >
       <Box sx={{ minWidth: 0 }}>{children}</Box>
-      <Box component="aside" aria-label="Rooms and members" sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {aside ?? <RoomsSidebar />}
+      <Box component="aside" aria-label="Rooms, contacts and members" sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {aside ?? (
+          <>
+            <RoomsSidebar />
+            <ContactsSidebar />
+          </>
+        )}
       </Box>
     </Box>
   );

@@ -21,7 +21,7 @@ from sqlalchemy.orm import aliased
 
 from app.auth import Auth
 from app.db import get_session
-from app.models import Room, RoomBan, RoomInvitation, RoomMember, User
+from app.models import Room, RoomBan, RoomInvitation, RoomMember, User, UserBan
 from app.realtime import Realtime
 
 router = APIRouter(tags=["rooms"])
@@ -576,6 +576,12 @@ async def invite(room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: H
     target = await db.scalar(select(User).where(func.lower(User.username) == body.username.strip().lower()))
     if target is None:
         raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
+    # A user who banned the caller cannot be contacted by them in any way (2.3.5).
+    banned_me = await db.scalar(
+        select(UserBan.banner_id).where(UserBan.banner_id == target.id, UserBan.banned_id == auth.user.id)
+    )
+    if banned_me is not None:
+        raise _error(status.HTTP_403_FORBIDDEN, "blocked")
     if await _get_member(db, room_id, target.id) is not None:
         raise _error(status.HTTP_409_CONFLICT, "already_member")
     banned = await db.scalar(

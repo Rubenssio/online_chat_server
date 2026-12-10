@@ -7,10 +7,11 @@ import { ApiError, errorMessage } from "../api/client";
 import { roomsApi, type Member, type Room } from "../api/rooms";
 import { ChatLayout } from "../components/ChatLayout";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { RoomChat } from "../messages/RoomChat";
+import { ChatView } from "../messages/ChatView";
 import { useRealtime } from "../realtime/RealtimeContext";
 import { InviteForm } from "../rooms/InviteForm";
 import { ManageRoomDialog } from "../rooms/ManageRoomDialog";
+import { ContactsSidebar } from "../contacts/ContactsSidebar";
 import { MembersPanel } from "../rooms/MembersPanel";
 import { useRooms } from "../rooms/RoomsContext";
 import { RoomsSidebar } from "../rooms/RoomsSidebar";
@@ -120,7 +121,8 @@ function RoomView({ roomId, meId }: { roomId: number; meId: number }) {
   const aside = (
     <>
       <RoomsSidebar compact currentId={roomId} />
-      {isMember && <MembersPanel room={room} members={members} />}
+      {isMember && <MembersPanel room={room} members={members} meId={meId} />}
+      <ContactsSidebar />
     </>
   );
 
@@ -168,7 +170,7 @@ function RoomView({ roomId, meId }: { roomId: number; meId: number }) {
         )}
       </Paper>
       {isMember ? (
-        <RoomChat roomId={roomId} meId={meId} canModerate={isAdmin} />
+        <ChatView target={{ kind: "room", roomId }} meId={meId} canModerate={isAdmin} />
       ) : (
         <Paper sx={{ p: 3, minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Typography color="text.secondary">

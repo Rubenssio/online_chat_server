@@ -37,3 +37,8 @@ Format: `- [Mxx] finding (source: PR #n)`.
   reload (source: PR #10).
 - [M05] `useRoomMessages`: an older-page load that starts while a newest-page reload is in flight can still be
   accepted; bump the generation again when the reload applies its result (source: PR #10 round 2).
+- [M08] Room invitation "blocked" check (invitee banned the inviter) runs without the pair lock; an invite
+  racing a ban can still commit (source: PR #12).
+- [M08] A dialog send whose peer account is deleted mid-request reports `reply_not_found` (foreign key error
+  mapped by `insert_message`); map by constraint name once account deletion lands (source: PR #12).
+- [M10] `_error` helper is repeated in contacts, dialogs, messages and rooms modules (source: PR #12).
