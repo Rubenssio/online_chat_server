@@ -85,3 +85,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Review of PR #4: round 1 MERGE with 5 non-blocking findings. Fixed two at once because they touch
   requirements (remembered cookie now slides with use, 3.5; reset mail sent after the response, no timing
   leak); the rest are in `docs/followups.md`. Round 2 MERGE.
+- [routine] Released v0.2.0: PR #5 dev -> main, tag on the merge commit b64491f.
