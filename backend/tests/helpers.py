@@ -121,6 +121,7 @@ async def open_ws(
         httpx.AsyncClient(
             transport=ASGIWebSocketTransport(app=app), base_url="http://test", cookies=client.cookies
         ) as http,
-        aconnect_ws("/ws", http, headers=headers) as ws,
+        # httpx-ws calls headers.update(...), so it needs a dict, never None.
+        aconnect_ws("/ws", http, headers=dict(headers or {})) as ws,
     ):
         yield ws
