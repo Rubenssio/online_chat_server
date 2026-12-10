@@ -33,6 +33,7 @@ export function UnreadBadge({ count }: { count: number }) {
         lineHeight: "20px",
         textAlign: "center",
         flexShrink: 0,
+        alignSelf: "center", // flex parents such as the accordion header would stretch it
       }}
     >
       {formatUnread(count)}
