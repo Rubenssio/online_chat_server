@@ -14,3 +14,7 @@ The why and the gotchas.
   headers, so security headers are repeated in such blocks. Keep them in sync.
 - End-to-end tests use Playwright in Docker (`mcr.microsoft.com/playwright:<ver>-noble`) against
   `http://web/` on the compose network; see the Commands section in the root CLAUDE.md.
+- `src/test/setup.ts` installs `FakeWebSocket` (`src/test/fakeWebSocket.ts`) globally, so no test opens a
+  real socket. Drive it with `FakeWebSocket.latest().serverSend(...)` / `serverClose(code)` inside `act`.
+- The CSP has no `'unsafe-eval'`, so Playwright's `page.waitForFunction` fails against the real app. In
+  e2e scripts poll with `page.evaluate` from Node instead.

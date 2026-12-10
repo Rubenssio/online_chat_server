@@ -2,10 +2,11 @@
 
 from fastapi import FastAPI
 
-from app.api import auth, health, sessions
+from app.api import auth, health, sessions, ws
 from app.config import get_settings
 from app.mail import make_mailer
 from app.ratelimit import RateLimiter
+from app.realtime import Realtime
 from app.security import SecurityHeadersMiddleware
 
 
@@ -20,10 +21,12 @@ def create_app() -> FastAPI:
     # In-memory, per process (ADR 0004). A fresh app gets fresh state, which keeps tests independent.
     app.state.rate_limiter = RateLimiter()
     app.state.mailer = make_mailer(settings)
+    app.state.realtime = Realtime(afk_seconds=settings.presence_afk_seconds)
     app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(sessions.router, prefix="/api")
+    app.include_router(ws.router)
     return app
 
 

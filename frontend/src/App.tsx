@@ -13,6 +13,7 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SignInPage } from "./pages/SignInPage";
+import { RealtimeProvider } from "./realtime/RealtimeContext";
 
 function HomePage({ user }: { user: User }) {
   return (
@@ -43,7 +44,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 export function App() {
   const { state } = useAuth();
   return (
-    <>
+    <RealtimeProvider>
       <AppHeader />
       <Container component="main" sx={{ pb: 4 }}>
         {state.status === "loading" ? (
@@ -77,6 +78,6 @@ export function App() {
           </Routes>
         )}
       </Container>
-    </>
+    </RealtimeProvider>
   );
 }

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: M01 (accounts and sessions). Sections marked *planned* describe what later milestones add.
+Status: M02 (realtime and presence). Sections marked *planned* describe what later milestones add.
 
 ## Overview
 
@@ -38,6 +38,8 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/security.py` security headers and the CSRF header check (one middleware).
 - `app/auth.py` password hashing, session tokens, the `Auth` dependency (current user + session).
 - `app/ratelimit.py` in-memory per-IP rate limits for auth endpoints; `app/mail.py` SMTP / in-memory mailer.
+- `app/realtime.py` the realtime hub: open sockets and presence (`app.state.realtime`).
+- `app/api/ws.py` the `/ws` endpoint: Origin and cookie check, then one reader and one writer task per socket.
 - HTTP contract: `docs/api.md`.
 - `alembic/` migrations.
 
@@ -66,14 +68,36 @@ attachments, read markers.
 - Rate limits: per client IP, fixed window, in memory (see `docs/api.md`). Like presence, they would need a
   shared store with more than one process.
 
-## Realtime and presence (*planned*, ADR 0004)
+## Realtime and presence (ADR 0004)
 
-One backend process keeps the WebSocket connection registry and per-tab activity in memory.
+Contract: `docs/api.md`, section M02. One backend process keeps the WebSocket registry and per-tab
+activity in memory (`app/realtime.py`).
+
+- One socket per browser tab at `/ws`. The handshake checks `Origin` (cross-site WebSocket hijacking; nginx
+  passes `Host` with the port for this) and then the session cookie with the same rules as HTTP
+  (`resolve_session`). It uses a short-lived DB session; an open socket holds no DB connection.
+- Each socket has a bounded outbox drained by its own writer task. Senders never `await` a client, so a
+  slow client cannot delay others; one whose outbox overflows is closed (1008).
+- Presence is computed on the server from activity, not reported by clients: a tab is active if it opened
+  or sent `activity` within `PRESENCE_AFK_SECONDS` (60). The client sends `activity` on pointer, key, wheel,
+  touch and focus events, at most every 5 s. A user is online with any active tab, AFK when all are idle,
+  offline with none. One `loop.call_later` timer per online user fires when they would turn AFK, so there is
+  no polling loop. All state changes and the frames they cause run without an `await` in between, so every
+  socket sees changes in the same order.
+- Changes are broadcast to every open socket (presence is public to signed-in users; at 300 users a change
+  costs 300 queue puts). New sockets get a `ready` snapshot instead.
+- Ending a session (sign out, revoke, password reset) closes its sockets with 4401 before the HTTP response,
+  and the client then treats itself as signed out.
+- Dead connections: uvicorn pings every 20 s and drops a socket after 20 s without a pong. nginx keeps idle
+  WebSockets for 1 h (`proxy_read_timeout`), well above the ping interval. Frames over 64 KiB close the
+  socket (1009; uvicorn `--ws-max-size` and an app check).
 
 ### Scaling out
-More than one backend process would need: shared rate-limit counters, a shared pub/sub for fan-out (Redis or PostgreSQL
-LISTEN/NOTIFY), a shared presence store with TTL heartbeats, and sticky routing is not required once
-both exist. Not needed for 300 users.
+More than one backend process would need: shared rate-limit counters, a shared pub/sub for fan-out (Redis or
+PostgreSQL LISTEN/NOTIFY), and a shared presence store (per-tab last-activity keys with TTLs, and one
+process, or a keyspace-expiry listener, that publishes AFK and offline transitions). Ending a session would
+publish a "close session N" event that every process applies to its own sockets. Sticky routing is not
+required once these exist. Not needed for 300 users.
 
 ## Security
 

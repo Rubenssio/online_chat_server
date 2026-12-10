@@ -21,7 +21,7 @@ COPY app ./app
 USER app
 EXPOSE 8000
 # Migrate, then serve. One process: presence and WebSocket registry live in memory (see ADR 0004).
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*' --ws-max-size 65536"]
 
 FROM runtime AS dev
 USER root

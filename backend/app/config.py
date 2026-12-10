@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     password_reset_ttl_minutes: int = 60
 
+    # A tab with no user activity for this long is idle; a user whose tabs are all idle is AFK (2.2.2).
+    presence_afk_seconds: float = 60
+
 
 @lru_cache
 def get_settings() -> Settings:

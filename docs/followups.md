@@ -8,8 +8,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
   other contributors or use a placeholder (source: PR #2).
 - [M09] Move nginx security headers into one `include` file; they are repeated in 3 locations (source: PR #2).
 - [M10] Bump GitHub Actions (checkout, setup-node, setup-uv) to releases that run on Node 24; CI warns that Node 20 is deprecated (source: CI on dev).
-- [M02] Frontend: notice a session revoked elsewhere without a reload: sign out locally on any 401 (the
-  WebSocket close can carry it too) (source: PR #4).
 - [M10] Rate-limit login per account as well as per IP, to slow distributed guessing (source: PR #4).
 - [M10] Register race: tell `username_taken` from `email_taken` by constraint name (`exc.orig` diag), not by
   searching the error text (source: PR #4).
@@ -18,3 +16,10 @@ Format: `- [Mxx] finding (source: PR #n)`.
   last-used time was due for refresh; harmless, untidy (source: PR #4 round 2).
 - [M10] Alembic post-write hook `ruff check --fix` errors on unfixable findings although the revision is
   written; consider `--exit-zero` (source: PR #4 round 2).
+- [M10] WebSocket: a socket can outlive its session's natural 30-day expiry (checked only at the handshake);
+  re-check periodically or close at expiry (source: PR #6).
+- [M10] WebSocket: cap sockets per user/session; every presence change goes to every socket (source: PR #6).
+- [M10] `resolve_session` can raise `StaleDataError` if the session row is deleted between the read and the
+  last-used update (HTTP and WS); treat as unauthenticated (source: PR #6).
+- [M03/M05] Presence is broadcast to every signed-in user (logged decision); revisit if rooms or contacts
+  need presence to be private (source: PR #6).
