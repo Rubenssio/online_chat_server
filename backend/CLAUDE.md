@@ -25,5 +25,5 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   method; queue with `Connection.send`.
 - Anything that ends a session must also call `app.state.realtime.end_sessions(...)` / `end_user(...)`.
 - Rooms (`app/api/rooms.py`): any request that changes membership, roles, bans or invitations must load the
-  room with `_load(..., lock=True)` (row lock) before checking anything, or concurrent requests can break
+  room with `load_room(..., lock=True)` (row lock) before checking anything, or concurrent requests can break
   the ban/membership rules. Send WebSocket hints only after `commit()`, and never put room data in them.

@@ -31,3 +31,7 @@ Format: `- [Mxx] finding (source: PR #n)`.
   user navigates away (source: PR #8).
 - [M10] Test the 64-character limit on the invite username; consider allowing the emoji zero-width joiner
   between two emoji in room names (Cf is rejected as a whole) (source: PR #8 round 2).
+- [M09] Room chat: a reconnect reloads the newest page and drops older loaded pages, so a reader scrolled far
+  up loses their place; consider fetching only what changed (source: PR #10).
+- [M09] Room chat: a message deleted while the post-reconnect reload is in flight can reappear until the next
+  reload (source: PR #10).

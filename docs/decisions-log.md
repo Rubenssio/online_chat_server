@@ -155,3 +155,32 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   username limit, invisible characters in names, two screen reader fixes). Round 2 MERGE. The rest are in
   `docs/followups.md`.
 - [routine] Released v0.4.0: PR #9 dev -> main, tag on the merge commit 55f1cf9.
+
+## 2026-12-11 M04 room messaging
+- [would-have-asked] Messages contract (docs/api.md M04): `Message` with `author`, `reply_to` quote, `edited_at`;
+  history keyset-paged by id (`before`, `limit`, `has_more`); errors `reply_not_found`, `message_not_found`,
+  `not_author`.
+- [would-have-asked] Reading and writing need membership, also in public rooms (a non-member sees the
+  room's name, description and member count, and a Join button). Members see history from before they joined.
+- [would-have-asked] 3 KB = 3072 bytes of UTF-8 after turning CRLF into LF. Blank text and control
+  characters other than newline and tab are rejected; format characters (zero-width joiner in emoji) are allowed.
+- [would-have-asked] Message frames carry the message itself (unlike the M03 hints), so they reach members
+  within the 3 s budget without a refetch. Safe because recipients are read from the membership table after
+  the commit. Option rejected: hints plus a refetch (one extra request per member per message).
+- [would-have-asked] Data model: deleting a message is a hard delete (2.5.5 says recovery is not needed);
+  replies keep existing and lose the quote (`ON DELETE SET NULL`). A deleted account's messages stay as
+  "deleted user" (`author_id` set null), ready for 2.1.5 in M08. Room messages only for now; M05 adds dialogs
+  to the same table.
+- [would-have-asked] Consistency (3.6): message writes take `FOR SHARE` on the room row, so a send cannot
+  commit after a ban of its author has committed; sends do not block each other. Options: no lock (a message
+  could land just after the ban) or `FOR UPDATE` (serialises every message in a room).
+- [routine] Admins delete any message, also the owner's (2.4.7 has no exception); every delete goes through
+  a confirmation modal (4.5).
+- [routine] Emoji: a small built-in picker (24 common emoji) instead of a new dependency; any emoji can be
+  typed or pasted.
+- [routine] Enter sends, Shift+Enter adds a line; Escape cancels a reply or an edit.
+- [routine] Infinite scroll: loading starts within 120 px of the top, plus a "Load older messages" button for
+  keyboard users and for short histories that do not scroll. "Jump to newest" shows when scrolled up.
+- [routine] Screen readers: incoming messages from others are announced in a separate polite live region; the
+  list itself is not live, so loading history does not read 50 messages aloud.
+- [routine] Room access helpers in `rooms.py` became public (`load_room`, `require_role`, `member_ids`) for reuse.

@@ -269,3 +269,74 @@ Hints to refetch; they carry no room data, so nothing leaks to a socket whose us
   room. The client drops the room from its lists and leaves the room view.
 - `{"type": "invitations_changed"}`: sent to a user when they get an invitation or one of theirs goes away
   (joined, declined, banned, room deleted).
+
+## M04 Room messaging
+
+### Objects
+- `Message`: `{"id": int, "room_id": int, "author": UserRef | null, "text": str, "created_at": str,
+  "edited_at": str | null, "reply_to": ReplyRef | null}`. `author` is `null` if that account no longer
+  exists. `edited_at` is set on the first edit and updated on every later one (the UI shows "edited").
+- `ReplyRef`: `{"id": int, "author": UserRef | null, "text": str}`: the replied-to message as it is now
+  (its current text after edits). `reply_to` is `null` for a message that is not a reply, and also when the
+  replied-to message has been deleted.
+
+Message ids increase over time. Chronological order is id order, everywhere.
+
+### Field rules
+- `text`: line endings `\r\n` and `\r` are turned into `\n`; then it must contain at least one
+  non-whitespace character and be at most 3072 bytes in UTF-8 (3 KB, 2.5.2). Multiline text and any Unicode
+  (emoji, including zero-width joiner sequences) are allowed; control characters (Unicode Cc) other than
+  `\n` and `\t` are not. Stored and returned exactly as sent after the line-ending change (not trimmed).
+  Violations: `422`.
+  "Whitespace" is Unicode whitespace (`str.isspace`); invisible format characters such as U+200B are not
+  whitespace, so they count as content.
+- `reply_to_id`: optional `int` or `null`.
+
+### Permissions and check order
+All routes are *auth* (`401` comes first). Request bodies and query parameters are validated next (`422`), then the room checks of M03 in the same
+order: `404 room_not_found` (missing, or private and caller not a member), `403 not_a_member` (reading and
+writing need membership, also in public rooms), then the route's own checks. A user who loses membership
+(leave, removal, ban, room deletion) loses access to the room's messages at once (2.4.8).
+
+| Action | Who |
+|---|---|
+| Read history, send, reply | members |
+| Edit a message | its author, while a member |
+| Delete a message | its author while a member, or any room admin (owner included), for any message in the room |
+
+### `GET /api/rooms/{id}/messages?before=&limit=` (member)
+`200` with `{"items": [Message], "has_more": bool}`. `items` are in chronological order (oldest first).
+Without `before`: the newest `limit` messages. With `before` (a message id, need not exist): the newest
+`limit` messages with `id < before`. `has_more` is true when older messages exist beyond the returned ones.
+`before` must be at least 1 and `limit` 1-100 (default 50), else `422`. Members see the whole history of
+the room, including messages from before they joined. Keyset paging: stays fast with any amount of history (3.2, 3.3).
+
+### `POST /api/rooms/{id}/messages` (member)
+Body `{"text", "reply_to_id"?}`. `201` with `Message`. Errors after the room checks:
+`404 reply_not_found` (no message with that id in this room).
+
+### `PATCH /api/rooms/{id}/messages/{message_id}` (author)
+Body `{"text"}`. `200` with `Message` (`edited_at` set, also when the text is unchanged). Errors after the room checks, in this order:
+`404 message_not_found` (no such message in this room), `403 not_author`.
+
+### `DELETE /api/rooms/{id}/messages/{message_id}` (author or admin)
+`204`. Deletes the message permanently. Replies to it stay; their `reply_to` becomes `null`. Errors after
+the room checks, in this order: `404 message_not_found`, `403 not_author` (caller is neither the author nor
+an admin).
+
+Deleting a room deletes all its messages (2.4.6).
+
+### WebSocket frames (server -> client)
+Sent after the change is committed, to every open socket of every user who is a member of the room at that
+moment (the acting user's own tabs included). Unlike the M03 hints these carry data, so they go only to
+current members. Users without an open socket get nothing; they load history over HTTP when they next open
+the room (2.5.6).
+- `{"type": "message_created", "message": Message}`
+- `{"type": "message_updated", "message": Message}`: after an edit. Clients also update the quote in loaded
+  replies to that message.
+- `{"type": "message_deleted", "room_id": int, "message_id": int}`. Clients also drop the quote from
+  loaded replies to that message.
+
+Clients may receive frames out of id order (two senders at once) and should place messages by id. A frame
+for a message the client already has (its own send) replaces it. Frames sent while a socket was down are
+lost; after `ready` the client reloads the newest page.
