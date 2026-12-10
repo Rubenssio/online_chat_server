@@ -48,7 +48,13 @@ export function AppHeader() {
         )}
         {state.status === "signedIn" && (
           <>
-            <Box component="span" role="status" aria-live="polite" aria-label="Your status" sx={{ mr: 1 }}>
+            <Box
+              component="span"
+              role="status"
+              aria-live="polite"
+              aria-label="Your status"
+              sx={{ mr: 1, px: 1.25, py: 0.25, borderRadius: 4, bgcolor: "background.paper", color: "text.primary" }}
+            >
               <PresenceIndicator status={statusOf(state.user.id)} />
             </Box>
             <Button color="inherit" component={RouterLink} to="/sessions">

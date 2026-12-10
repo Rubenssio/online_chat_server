@@ -120,13 +120,18 @@ describe("connection lifecycle", () => {
 
 describe("PresenceIndicator", () => {
   it.each([
-    ["online", "●", "Online"],
-    ["afk", "◐", "AFK"],
-    ["offline", "○", "Offline"],
-  ] as const)("%s shows a distinct symbol and a text label", (status, symbol, label) => {
+    ["online", "Online"],
+    ["afk", "AFK"],
+    ["offline", "Offline"],
+  ] as const)("%s shows a decorative dot and a text label", (status, label) => {
     render(<PresenceIndicator status={status} />);
     expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByText(symbol)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("presence-dot")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("can keep the label for screen readers only", () => {
+    render(<PresenceIndicator status="afk" hideLabel />);
+    expect(screen.getByText("AFK")).toBeInTheDocument();
   });
 });
 
