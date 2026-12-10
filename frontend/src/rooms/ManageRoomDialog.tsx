@@ -82,17 +82,18 @@ export function ManageRoomDialog({ open, onClose, room, members, meId, version }
       </DialogTitle>
       <DialogContent>
         <Tabs value={tab} onChange={(_, value: TabKey) => setTab(value)} aria-label="Manage room sections" variant="scrollable">
-          <Tab value="members" label="Members" id="tab-members" aria-controls="panel-members" />
-          <Tab value="admins" label="Admins" id="tab-admins" aria-controls="panel-admins" />
-          <Tab value="bans" label="Banned users" id="tab-bans" aria-controls="panel-bans" />
-          <Tab value="invitations" label="Invitations" id="tab-invitations" aria-controls="panel-invitations" />
-          {isOwner && <Tab value="settings" label="Settings" id="tab-settings" aria-controls="panel-settings" />}
+          <Tab value="members" label="Members" id="tab-members" />
+          <Tab value="admins" label="Admins" id="tab-admins" />
+          <Tab value="bans" label="Banned users" id="tab-bans" />
+          <Tab value="invitations" label="Invitations" id="tab-invitations" />
+          {isOwner && <Tab value="settings" label="Settings" id="tab-settings" />}
         </Tabs>
         {error && (
           <Alert severity="error" role="alert" sx={{ mt: 2 }} onClose={() => setError(null)}>
             {error}
           </Alert>
         )}
+        {/* One panel, rendered for the selected tab only; so tabs carry no aria-controls to missing panels. */}
         <Box role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} sx={{ pt: 2 }}>
           {tab === "members" && <MembersTab {...shared} />}
           {tab === "admins" && <AdminsTab {...shared} />}

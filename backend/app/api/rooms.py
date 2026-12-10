@@ -51,8 +51,10 @@ def _clean_name(value: str) -> str:
     value = value.strip()
     if not 3 <= len(value) <= 64:
         raise ValueError("name must be 3 to 64 characters")
-    if any(unicodedata.category(ch) == "Cc" for ch in value):
-        raise ValueError("name must not contain control characters")
+    # Cc: control characters. Cf: invisible format characters (zero-width, direction overrides), which
+    # would let two different names look the same.
+    if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in value):
+        raise ValueError("name must not contain control or invisible characters")
     return value
 
 
@@ -84,7 +86,7 @@ class BanCreate(BaseModel):
 
 
 class InvitationCreate(BaseModel):
-    username: str
+    username: Annotated[str, Field(max_length=64)]
 
 
 # ---- output ------------------------------------------------------------------------------------------
@@ -604,6 +606,8 @@ async def my_invitations(auth: Auth, db: Db) -> list[InvitationOut]:
 
 @router.delete("/invitations/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def decline_invitation(room_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
+    # Same room lock as every other membership change, so a decline and a join run one after the other.
+    await db.execute(select(Room.id).where(Room.id == room_id).with_for_update())
     removed = await db.scalar(
         delete(RoomInvitation)
         .where(RoomInvitation.room_id == room_id, RoomInvitation.user_id == auth.user.id)

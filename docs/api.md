@@ -156,7 +156,7 @@ Anything else (not JSON, not an object, unknown `type`) is answered with
 - `Invitation`: `{"room": {"id", "name", "description"}, "invited_by": UserRef | null, "created_at": str}`.
 
 ### Field rules
-- `name`: trimmed; 3 to 64 characters; no control characters. Unique case-insensitively (`General` and
+- `name`: trimmed; 3 to 64 characters; no control or invisible format characters (Unicode Cc, Cf). Unique case-insensitively (`General` and
   `general` cannot both exist); stored and shown as typed.
 - `description`: trimmed; at most 500 characters; may be empty (default `""`).
 - `visibility`: `"public"` (default) or `"private"`.
@@ -250,7 +250,7 @@ Errors: `404 ban_not_found`.
 Errors: `404 member_not_found`, `403 cannot_target_owner`.
 
 ### `POST /api/rooms/{id}/invitations` (member, private room)
-Body `{"username"}` (matched case-insensitively). `204`; inviting an already-invited user is a no-op.
+Body `{"username"}` (matched case-insensitively; at most 64 characters, else `422`). `204`; inviting an already-invited user is a no-op.
 Errors: `409 room_not_private`, `404 user_not_found`, `409 already_member`, `409 user_banned`.
 
 ### `GET /api/invitations`

@@ -23,3 +23,9 @@ Format: `- [Mxx] finding (source: PR #n)`.
   last-used update (HTTP and WS); treat as unauthenticated (source: PR #6).
 - [M03/M05] Presence is broadcast to every signed-in user (logged decision); revisit if rooms or contacts
   need presence to be private (source: PR #6).
+- [M08] Test the room-lock guarantee directly (a join and a ban sent at the same moment); 3.6 audit
+  (source: PR #8).
+- [M04] Room row lock (`FOR UPDATE`) will briefly block message inserts that reference the room (FK
+  `KEY SHARE`); switch membership changes to `FOR NO KEY UPDATE` if it shows (source: PR #8).
+- [M09] Room view keeps the "you were removed" notice after an unban + rejoin from another tab, until the
+  user navigates away (source: PR #8).

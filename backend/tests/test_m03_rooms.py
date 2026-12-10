@@ -260,8 +260,19 @@ async def test_2_4_2_valid_names_accepted(make_client: ClientFactory, name: str)
 
 @pytest.mark.parametrize(
     "name",
-    ["ab", "x" * 65, "  ab  ", "", "   ", "bad\nname", "bad\tname", "bad\x07name"],
-    ids=["2", "65", "2-after-trim", "empty", "blank", "newline", "tab", "bell"],
+    [
+        "ab",
+        "x" * 65,
+        "  ab  ",
+        "",
+        "   ",
+        "bad\nname",
+        "bad\tname",
+        "bad\x07name",
+        "lobby\u200b",
+        "\u202elobby",
+    ],
+    ids=["2", "65", "2-after-trim", "empty", "blank", "newline", "tab", "bell", "zero-width", "rtl-override"],
 )
 async def test_2_4_2_invalid_names_rejected(make_client: ClientFactory, name: str) -> None:
     """2.4.2 boundaries: fewer than 3 or more than 64 characters (after trimming), or control characters

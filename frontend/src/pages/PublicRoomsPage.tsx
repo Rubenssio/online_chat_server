@@ -111,7 +111,7 @@ export function PublicRoomsPage() {
                     <TableCell align="right">{room.member_count}</TableCell>
                     <TableCell align="right">
                       {room.my_role ? (
-                        <Button size="small" onClick={() => void navigate(`/rooms/${room.id}`)}>
+                        <Button size="small" onClick={() => void navigate(`/rooms/${room.id}`)} aria-label={`Open ${room.name}`}>
                           Open
                         </Button>
                       ) : (
