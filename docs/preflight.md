@@ -16,12 +16,12 @@ How to run it (builder):
 
 | # | Check | Status | Note |
 |---|---|---|---|
-| 1 | Create the branch, commit this file unchanged, push, open a draft PR to `dev` | PENDING | |
-| 2 | Sandbox: `touch ../outside-test` is refused | PENDING | |
-| 3 | `uv python install 3.13` works and `uv run --python 3.13 python -V` prints 3.13 | PENDING | |
-| 4 | PyPI: in `.local/preflight/py`, `uv init` and `uv add fastapi` succeed | PENDING | |
-| 5 | Node: `node --version` is 22 or newer | PENDING | |
-| 6 | npm: in `.local/preflight/js`, `npm init -y` and `npm install vite` succeed | PENDING | |
+| 1 | Create the branch, commit this file unchanged, push, open a draft PR to `dev` | PASS | Branch pushed, draft PR #1. Workaround: `.git/config` is write-protected by the sandbox, so `push -u` cannot record upstream; always push with `git push origin <branch>`. |
+| 2 | Sandbox: `touch ../outside-test` is refused | PASS | Refused: `Read-only file system`. |
+| 3 | `uv python install 3.13` works and `uv run --python 3.13 python -V` prints 3.13 | PASS | Python 3.13.13 (already in `.cache/uv-python`). Plain `uv python install` fails linking into `~/.local/bin` (outside sandbox); `--no-bin` succeeds. |
+| 4 | PyPI: in `.local/preflight/py`, `uv init` and `uv add fastapi` succeed | PASS | `uv init` + `uv add fastapi` succeeded. |
+| 5 | Node: `node --version` is 22 or newer | PASS | v22.24.0, npm 10.9.9. |
+| 6 | npm: in `.local/preflight/js`, `npm init -y` and `npm install vite` succeed | PASS | `npm install vite` succeeded, 0 vulnerabilities. |
 | 7 | Docker: `docker compose` with a one-service file (nginx serving one HTML page) builds and starts | PENDING | |
 | 8 | Reach that page from a second container on the same compose network (HTTP 200) | PENDING | |
 | 9 | Reach that page from sandboxed Bash via a published port (record whether host localhost works) | PENDING | |
