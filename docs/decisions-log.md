@@ -315,3 +315,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   serialized by one advisory lock, so two at once cannot deadlock; the modal cannot be closed mid-request). The
   dialog reading was flagged for the owner to confirm (see the first M08 entry). The rest are in
   `docs/followups.md`.
+- [routine] Released v0.9.0: PR #19 dev -> main, tag on the merge commit 4f2f9c7.
