@@ -234,10 +234,23 @@ async def commit_message(db: AsyncSession, message: Message, attachment: Attachm
             attachment.message_id = message.id
             db.add(attachment)
         await db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         await db.rollback()
-        raise _error(status.HTTP_404_NOT_FOUND, "reply_not_found") from None
+        name = constraint_name(exc)
+        if name == "messages_reply_to_id_fkey":
+            raise _error(status.HTTP_404_NOT_FOUND, "reply_not_found") from None
+        if name == "messages_author_id_fkey":
+            # The author deleted their account (another tab) while this request ran.
+            raise _error(status.HTTP_401_UNAUTHORIZED, "not_authenticated") from None
+        raise
     return message.id
+
+
+def constraint_name(exc: IntegrityError) -> str | None:
+    """The violated constraint, as reported by the driver (asyncpg keeps it on the original exception)."""
+    cause = exc.orig.__cause__ if exc.orig is not None else None
+    name = getattr(cause, "constraint_name", None)
+    return name if isinstance(name, str) else None
 
 
 async def apply_edit(db: AsyncSession, message: Message, text: str) -> MessageOut:

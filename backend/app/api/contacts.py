@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from app.api.rooms import Db, Hub, Id, UserRef
+from app.api.users import hold_users, lock_pair, ordered
 from app.auth import Auth
 from app.models import FriendRequest, Friendship, User, UserBan
 from app.realtime import Realtime
@@ -28,18 +29,6 @@ PairState = Literal["active", "not_friends", "blocked"]
 
 
 # ---- pairs -------------------------------------------------------------------------------------------
-
-
-def ordered(x: int, y: int) -> tuple[int, int]:
-    return (x, y) if x < y else (y, x)
-
-
-async def lock_pair(db: AsyncSession, x: int, y: int, *, shared: bool = False) -> None:
-    """Advisory lock on the pair {x, y} until the transaction ends. A hash collision only serializes more."""
-    a, b = ordered(x, y)
-    key = func.hashtextextended(f"pair:{a}:{b}", 0)
-    lock = func.pg_advisory_xact_lock_shared if shared else func.pg_advisory_xact_lock
-    await db.execute(select(lock(key)))
 
 
 def _friendship_where(x: int, y: int) -> ColumnElement[bool]:
@@ -213,6 +202,8 @@ async def send_request(body: FriendRequestCreate, auth: Auth, db: Db, hub: Hub) 
     if target.id == me:
         raise _error(status.HTTP_409_CONFLICT, "cannot_target_self")
     await lock_pair(db, me, target.id)
+    if not await hold_users(db, me, target.id):
+        raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     if await is_blocked(db, me, target.id):
         raise _error(status.HTTP_403_FORBIDDEN, "blocked")
     if await are_friends(db, me, target.id):
@@ -238,6 +229,8 @@ async def send_request(body: FriendRequestCreate, auth: Auth, db: Db, hub: Hub) 
 async def accept_request(user_id: Id, auth: Auth, db: Db, hub: Hub) -> None:
     me = auth.user.id
     await lock_pair(db, me, user_id)
+    # A deleted sender's request went with the account (cascade): then it is simply not found.
+    await hold_users(db, me, user_id)
     found = await db.scalar(
         select(FriendRequest.from_id).where(FriendRequest.from_id == user_id, FriendRequest.to_id == me)
     )
@@ -290,9 +283,9 @@ async def ban_user(body: UserBanCreate, auth: Auth, db: Db, hub: Hub) -> None:
     target_id = body.user_id
     if target_id == me:
         raise _error(status.HTTP_409_CONFLICT, "cannot_target_self")
-    if await db.get(User, target_id) is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     await lock_pair(db, me, target_id)
+    if not await hold_users(db, me, target_id):
+        raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     await db.execute(insert(UserBan).values(banner_id=me, banned_id=target_id).on_conflict_do_nothing())
     # The friendship ends and nothing is pending either way (2.3.5). The dialog stays, frozen.
     await db.execute(delete(Friendship).where(_friendship_where(me, target_id)))

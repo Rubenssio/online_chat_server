@@ -42,6 +42,7 @@ from app.api.messages import (
 )
 from app.api.rooms import Db, Hub, Id, UserRef
 from app.api.unread import ReadMarker, ReadResult, advance, notify_unread, unread_count
+from app.api.users import hold_users
 from app.auth import Auth
 from app.files import clean_filename
 from app.models import Dialog, Friendship, Message, User, UserBan
@@ -104,6 +105,9 @@ async def _writable(db: AsyncSession, me: int, peer_id: int, *, lock: bool = Tru
     """
     if lock:
         await lock_pair(db, me, peer_id, shared=True)
+        # The peer's account may have been deleted since `_peer` found it (3.6).
+        if not await hold_users(db, me, peer_id):
+            raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     state = await pair_state(db, me, peer_id)
     if state == "blocked":
         raise _error(status.HTTP_403_FORBIDDEN, "blocked")
