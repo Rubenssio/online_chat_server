@@ -22,7 +22,7 @@ Requirement IDs refer to `docs/requirements.md`.
   Done 2026-12-11: PR #6; 177 backend + 35 UI tests, e2e through nginx (real 60 s AFK, < 10 ms propagation).
 - [x] M03 Rooms (v0.4.0). 2.4.1-2.4.9, 4.5. Create, public catalog with search, join/leave, private rooms
   and invitations, owner/admin roles, bans, Manage Room modal.
-  Done 2026-12-11: PR #8; 336 backend + 56 UI tests, e2e with two browsers through nginx (13 checks).
+  Done 2026-12-11: PR #8; 335 backend + 56 UI tests, e2e with two browsers through nginx (13 checks).
 - [ ] M04 Room messaging (v0.5.0). 2.5.2-2.5.6, 3.2, 3.3, 4.2, 4.3. Send/receive, multiline, emoji, 3 KB
   limit, replies, edit with indicator, delete, keyset-paginated history with infinite scroll, autoscroll rules.
 - [ ] M05 Contacts and personal dialogs (v0.6.0). 2.3.1-2.3.6, 2.5.1. Friend requests, confirmation,
