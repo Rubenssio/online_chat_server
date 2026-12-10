@@ -277,3 +277,5 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Test-writer wrote 67 backend tests from the contract while the backend was built; all passed on the
   first run. Its notes on contract gaps (frame on every 200, user-wide frame, empty-chat clamp) went into
   `docs/api.md`.
+- [routine] Review of PR #16: round 1 MERGE with 5 non-blocking findings; fixed 1 (an older mark-read answer
+  no longer overwrites a newer one). The rest are in `docs/followups.md`.

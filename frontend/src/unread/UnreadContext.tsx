@@ -147,7 +147,10 @@ export function useMarkRead(target: ChatTarget, newestId: number | null): void {
       sent.current = { key, id: newestId };
       setCount(key, 0); // at once; the server's answer (and its frame to other tabs) follows
       unreadApi.markRead(target, newestId).then(
-        (count) => setCount(key, count),
+        (count) => {
+          // A newer read was sent meanwhile; this older answer would bring back a stale count.
+          if (sent.current.key === key && sent.current.id === newestId) setCount(key, count);
+        },
         () => {
           sent.current = { key, id: 0 }; // try again with the next message or visibility change
         },
