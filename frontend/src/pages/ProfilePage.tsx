@@ -1,0 +1,95 @@
+import { useState } from "react";
+
+import { Alert, Button, Paper, Stack, TextField, Typography } from "@mui/material";
+
+import { apiRequest, errorMessage } from "../api/client";
+import type { User } from "../api/types";
+import { FormPage } from "../components/FormPage";
+import { validatePassword } from "./validation";
+
+/** Account details (username is immutable, 2.1.2) and password change (2.1.4). */
+export function ProfilePage({ user }: { user: User }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setDone(false);
+    if (!current) {
+      setError("Enter your current password.");
+      return;
+    }
+    const invalid = validatePassword(next) ?? (next === confirm ? undefined : "Passwords do not match.");
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest("POST", "/api/auth/password/change", { current_password: current, new_password: next });
+      setDone(true);
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Paper sx={{ p: 3, maxWidth: 440, mx: "auto", mt: 4 }}>
+        <Typography variant="h5" component="h1" gutterBottom>
+          Profile
+        </Typography>
+        <Typography>
+          Username: <strong>{user.username}</strong> (cannot be changed)
+        </Typography>
+        <Typography>Email: {user.email}</Typography>
+      </Paper>
+      <FormPage title="Change password" onSubmit={() => void submit()} error={error}>
+        <Stack spacing={2}>
+          {done && (
+            <Alert severity="success" role="status">
+              Password changed.
+            </Alert>
+          )}
+          <TextField
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+          />
+          <TextField
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+            helperText="At least 8 characters."
+          />
+          <TextField
+            label="Confirm new password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+          <Button type="submit" variant="contained" disabled={busy}>
+            Change password
+          </Button>
+        </Stack>
+      </FormPage>
+    </>
+  );
+}
