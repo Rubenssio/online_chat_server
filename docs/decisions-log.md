@@ -51,3 +51,37 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   axllent/mailpit:v1.27, uv 0.11.
 - [routine] Review of PR #2: round 1 FIX (X-Forwarded-For spoofing), fixed; round 2 MERGE. Non-blocking
   findings are in `docs/followups.md`.
+- [routine] Released v0.1.0: PR #3 dev -> main, tag on the merge commit 3ea3f6d.
+
+## 2026-12-10 M01 accounts and sessions
+- [would-have-asked] Session details (ADR 0002): 256-bit token, only its SHA-256 stored; lifetime 30 days
+  after last use (`SESSION_TTL_DAYS`), sliding. Options: fixed expiry from sign-in (forces re-login of active
+  users, against 3.5) or no expiry (stale sessions forever). Sliding 30 days matches "expire naturally".
+- [would-have-asked] "Keep me signed in" (wireframe) defaults to checked. Checked: persistent cookie (2.1.3,
+  3.5). Unchecked: browser-session cookie. The requirement says login persists; the checkbox is the wireframe's
+  opt-out, so the default follows the requirement.
+- [would-have-asked] CSRF: required custom header `X-CSRF-Protection: 1` on unsafe `/api` methods, plus
+  `SameSite=Lax`. Options: synchronizer token (needs a token endpoint and state), double-submit cookie,
+  Origin check (nginx passes `$host` without port, fragile). The header is OWASP-listed and stateless.
+- [would-have-asked] Password reset signs out all sessions; password change keeps them. 2.2.4 says sessions
+  stay valid until logged out or expired, but a reset is account recovery after a possible compromise.
+- [would-have-asked] Usernames: 3-32 chars `A-Z a-z 0-9 _ . -`, unique case-insensitively, shown as typed.
+  Emails lowercased. Passwords 8-128 chars, no other complexity rules. The requirements give no rules; these
+  keep mentions and URLs simple and avoid look-alike names that differ only in case.
+- [would-have-asked] Registration signs the user in immediately (no email verification, 2.1.2).
+- [would-have-asked] `forgot` answers 202 the same for unknown emails (no account enumeration) and returns
+  `dev_mailbox_url` (env `DEV_MAILBOX_URL`, empty in production) so the UI can point to Mailpit in dev.
+- [would-have-asked] Rate limits in memory per client IP (login/register 10/min, forgot 5/15 min). Fine for one
+  process (ADR 0004); a shared store is listed under scaling out.
+- [would-have-asked] New runtime dependencies: `argon2-cffi` (backend, CLAUDE.md names argon2) and
+  `react-router` 7 (frontend routing for 6+ screens; hand-rolled history routing would be our own bug farm).
+- [routine] Browser label ("Chrome on Windows") is parsed from the User-Agent with a few regexes instead of a
+  UA library; good enough for a sessions list.
+- [routine] Test fixtures: a fresh app per test (fresh rate limiter and in-memory outbox) and all tables
+  truncated before each test. `MAIL_BACKEND=memory` in tests.
+- [routine] Alembic template now emits modern typing so migrations pass ruff unchanged.
+- [routine] E2E scenario as a plain Node script with the `playwright` library (`frontend/e2e/`), run in the
+  Playwright image on the compose network against real Mailpit. A full `@playwright/test` suite is M09 work.
+- [routine] Review of PR #4: round 1 MERGE with 5 non-blocking findings. Fixed two at once because they touch
+  requirements (remembered cookie now slides with use, 3.5; reset mail sent after the response, no timing
+  leak); the rest are in `docs/followups.md`. Round 2 MERGE.

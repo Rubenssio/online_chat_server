@@ -7,3 +7,14 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M10] Root CLAUDE.md Commands use this machine's absolute path; fine for the builder, but say so for
   other contributors or use a placeholder (source: PR #2).
 - [M09] Move nginx security headers into one `include` file; they are repeated in 3 locations (source: PR #2).
+- [M10] Bump GitHub Actions (checkout, setup-node, setup-uv) to releases that run on Node 24; CI warns that Node 20 is deprecated (source: CI on dev).
+- [M02] Frontend: notice a session revoked elsewhere without a reload: sign out locally on any 401 (the
+  WebSocket close can carry it too) (source: PR #4).
+- [M10] Rate-limit login per account as well as per IP, to slow distributed guessing (source: PR #4).
+- [M10] Register race: tell `username_taken` from `email_taken` by constraint name (`exc.orig` diag), not by
+  searching the error text (source: PR #4).
+- [M09] Frontend bundle is over 500 kB; split routes with `React.lazy` (source: vite build warning, M01).
+- [M10] Sign out / revoke-current can send two `Set-Cookie` headers (refresh, then delete) when the session's
+  last-used time was due for refresh; harmless, untidy (source: PR #4 round 2).
+- [M10] Alembic post-write hook `ruff check --fix` errors on unfixable findings although the revision is
+  written; consider `--exit-zero` (source: PR #4 round 2).

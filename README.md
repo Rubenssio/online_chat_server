@@ -24,4 +24,5 @@ No `.env` is needed. To change ports or credentials, copy `.env.example` to `.en
 - Commands for tests, lint and migrations: the "Commands" section of [CLAUDE.md](CLAUDE.md).
 - Plan and progress: [docs/plan.md](docs/plan.md).
 
-Status: foundation (v0.1.0). Features arrive milestone by milestone.
+Status: accounts and sessions (v0.2.0): register, sign in/out with "keep me signed in", password change and
+reset by mail, and an active-sessions screen. Further features arrive milestone by milestone.

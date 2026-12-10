@@ -6,7 +6,7 @@ Tests run against a real PostgreSQL database named after the app database plus `
 
 import asyncio
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 
 import pytest
 from alembic.config import Config
@@ -29,10 +29,17 @@ def _test_database_url() -> str:
 # Point the app at the test database before anything caches the settings.
 TEST_DATABASE_URL = _test_database_url()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# Capture mail in memory (app.state.mailer.outbox) instead of sending it over SMTP.
+os.environ["MAIL_BACKEND"] = "memory"
 
+from email.message import EmailMessage  # noqa: E402
+
+from fastapi import FastAPI  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 
 from app.main import create_app  # noqa: E402
+
+CSRF_HEADERS = {"X-CSRF-Protection": "1"}
 
 
 async def _create_database_if_missing(url: str) -> None:
@@ -67,8 +74,52 @@ async def database() -> AsyncIterator[str]:
     await get_engine().dispose()
 
 
+@pytest.fixture(autouse=True)
+async def clean_tables(database: str) -> None:
+    """Every test starts with empty tables."""
+    import app.models  # noqa: F401  # pyright: ignore[reportUnusedImport]
+    from app.db import Base, get_engine
+
+    names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    if names:
+        async with get_engine().begin() as conn:
+            await conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+
+
 @pytest.fixture
-async def client() -> AsyncIterator[AsyncClient]:
-    app = create_app()
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+def app() -> FastAPI:
+    """A fresh app per test, so in-memory state (rate limits, outbox) does not leak between tests."""
+    return create_app()
+
+
+@pytest.fixture
+def outbox(app: FastAPI) -> list[EmailMessage]:
+    """Mail the app sent during the test."""
+    return app.state.mailer.outbox
+
+
+@pytest.fixture
+async def make_client(app: FastAPI) -> AsyncIterator[Callable[[], AsyncClient]]:
+    """Factory for extra clients, each with its own cookie jar (a separate browser).
+
+    Clients send the CSRF header by default. Closed at the end of the test.
+    """
+    created: list[AsyncClient] = []
+
+    def factory() -> AsyncClient:
+        http = AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=CSRF_HEADERS)
+        created.append(http)
+        return http
+
+    yield factory
+    for http in created:
+        await http.aclose()
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """A browser-like client with the CSRF header set."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test", headers=CSRF_HEADERS
+    ) as http:
         yield http
