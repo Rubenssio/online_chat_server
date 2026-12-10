@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from app.api import attachments, auth, contacts, dialogs, health, messages, rooms, sessions, ws
+from app.api import attachments, auth, contacts, dialogs, health, messages, rooms, sessions, unread, ws
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.files import FileStore
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(contacts.router, prefix="/api")
     app.include_router(dialogs.router, prefix="/api")
     app.include_router(attachments.router, prefix="/api")
+    app.include_router(unread.router, prefix="/api")
     app.include_router(ws.router)
     return app
 

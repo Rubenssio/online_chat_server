@@ -531,3 +531,52 @@ Errors: `404 attachment_not_found` when the attachment does not exist *or* the c
 - `PATCH` of a message (M04, M05) changes only its text and keeps the attachment; the text rule of M04 applies
   (it cannot be set to empty).
 - `DELETE` of a message (M04, M05) also deletes its attachment and the stored file.
+
+## M07 Unread indicators
+
+All routes are *auth*. Order of checks: `401`, then `422` (body and path validation), then the route's checks
+in the order listed.
+
+### Concepts
+- Each user has a **read marker** per chat: the id of the newest message they have read there. A message is
+  **unread** for a user when its id is above their marker in that chat and someone else wrote it (one's own
+  messages are never unread; messages of a deleted account count as someone else's).
+- The unread count of a chat is the number of such messages, counted from the database, so messages sent while
+  the user was offline are counted when they next open the application (2.5.6, 2.7.1). Counts are capped at
+  `100` (meaning "100 or more"); the UI shows `99+` above 99.
+- **Rooms**: the marker belongs to the membership. Joining a room (or rejoining after leaving or an unban) sets
+  it to the room's newest message, so history from before joining is not unread. Losing membership removes it.
+- **Dialogs**: each of the two users has a marker, starting before the first message, so every message from the
+  peer is unread until the user opens the dialog. Markers survive unfriending and bans (the frozen history is
+  still readable, and so are its unread messages).
+- Deleted messages are not counted. Message ids come from one sequence for all chats (M05).
+- **Clearing** (2.7.1): the client marks a chat read when the user opens it, and again for each new message
+  that arrives while it is open. A marker only moves forward.
+
+### Objects
+- `UnreadCounts`: `{"rooms": [{"room_id": int, "count": int}], "dialogs": [{"peer_id": int, "count": int}]}`.
+  Only chats with a count above 0 are listed. Rooms are the caller's current rooms; dialogs are the caller's
+  dialogs (`peer_id` = the other participant).
+
+### `GET /api/unread`
+`200` with `UnreadCounts`.
+
+### `POST /api/rooms/{id}/read` (member)
+Body `{"message_id": int}` (>= 1, else `422`; need not exist). Sets the caller's marker in the room to
+`message_id`, but never beyond the newest message *of that room* and never backwards (in an empty room it
+stays where it is, so the first message will be unread). `200` with `{"count": int}`: the
+caller's unread count in that room afterwards. Errors: `404 room_not_found`, `403 not_a_member` (as in M04).
+
+### `POST /api/dialogs/{user_id}/read`
+Body as above. Sets the caller's marker in the dialog with `user_id` the same way. `200` with `{"count": int}`.
+Allowed in every dialog state (frozen dialogs too). When the two users have no dialog yet, nothing changes and
+the count is `0`. Errors: `409 cannot_target_self`, `404 user_not_found`.
+
+### WebSocket frames (server -> client)
+- `{"type": "unread", "room_id": int | null, "peer_id": int | null, "count": int}`: sent after every `200` of
+  `POST .../read` (also when the marker did not move, or the dialog does not exist yet) to every open socket of
+  the calling *user* (all tabs and browsers, the calling tab included), so other tabs clear their indicator too. Exactly one of `room_id` and `peer_id` is set. `count` replaces the client's count for
+  that chat.
+- New messages need no extra frame: a client counts `message_created` frames from other authors for chats it
+  is not showing, and refetches `GET /api/unread` after `ready` (frames sent while it was offline are lost) and
+  after a `message_deleted` in a chat whose count is above 0.
