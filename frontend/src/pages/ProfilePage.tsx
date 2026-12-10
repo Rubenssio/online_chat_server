@@ -4,10 +4,11 @@ import { Alert, Button, Paper, Stack, TextField, Typography } from "@mui/materia
 
 import { apiRequest, errorMessage } from "../api/client";
 import type { User } from "../api/types";
+import { DeleteAccountDialog } from "../components/DeleteAccountDialog";
 import { FormPage } from "../components/FormPage";
 import { validatePassword } from "./validation";
 
-/** Account details (username is immutable, 2.1.2) and password change (2.1.4). */
+/** Account details (username is immutable, 2.1.2), password change (2.1.4) and account removal (2.1.5). */
 export function ProfilePage({ user }: { user: User }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -15,6 +16,7 @@ export function ProfilePage({ user }: { user: User }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   async function submit() {
     setError(null);
@@ -90,6 +92,18 @@ export function ProfilePage({ user }: { user: User }) {
           </Button>
         </Stack>
       </FormPage>
+      <Paper sx={{ p: 3, maxWidth: 440, mx: "auto", my: 4 }} component="section" aria-labelledby="danger-title">
+        <Typography variant="h6" component="h2" id="danger-title" gutterBottom>
+          Delete account
+        </Typography>
+        <Typography gutterBottom>
+          Removes your account and the rooms you own. Messages you wrote in other rooms stay.
+        </Typography>
+        <Button color="error" variant="outlined" onClick={() => setDeleting(true)}>
+          Delete account…
+        </Button>
+      </Paper>
+      <DeleteAccountDialog open={deleting} onClose={() => setDeleting(false)} />
     </>
   );
 }

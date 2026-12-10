@@ -35,8 +35,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M07 Unread indicators (v0.8.0). 2.7.1, 4.4. Per-room and per-contact, cleared on open, delivery to
   users who were offline.
   Done 2026-12-11: PR #16; 862 backend + 98 UI tests, e2e with two browsers and two tabs through nginx (11 checks).
-- [ ] M08 Account deletion and consistency (v0.9.0). 2.1.5, 2.4.6, 3.6. Cascades, audit of membership,
+- [x] M08 Account deletion and consistency (v0.9.0). 2.1.5, 2.4.6, 3.6. Cascades, audit of membership,
   bans, file access and role rules with tests for each.
+  Done 2026-12-11: PR #18; 912 backend + 101 UI tests, e2e with two browsers through nginx (8 checks).
 - [ ] M09 UI and accessibility pass (v0.10.0). Section 4 and Appendix A wireframes. Layout, accordion
   sidebar, a11y audit, Playwright end-to-end suite with screenshots reviewed.
 - [ ] M10 Hardening and release (v1.0.0). Security review, load check (300 WebSocket clients, a room with

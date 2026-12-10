@@ -63,6 +63,7 @@ const MESSAGES: Record<string, string> = {
   username_taken: "This username is taken.",
   invalid_credentials: "Wrong email or password.",
   invalid_current_password: "The current password is wrong.",
+  invalid_password: "The password is wrong.",
   invalid_or_expired_token: "This reset link is invalid, expired or already used. Ask for a new one.",
   rate_limited: "Too many attempts. Wait a minute and try again.",
   validation_error: "Some fields are not valid.",

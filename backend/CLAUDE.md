@@ -32,7 +32,7 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   and check the pair state after it. Pairs are stored smaller id first (`ordered(x, y)`).
 - Messages: every query on `messages` must be confined to one chat (`Message.room_id == ...` or
   `Message.dialog_id == ...`); the helpers in `app/api/messages.py` take that condition as `chat`.
-- Attachments: anything that deletes messages (message, room, and in M08 account deletion) must collect the
+- Attachments: anything that deletes messages (message, room, account deletion) must collect the
   `Attachment.storage_key`s *before* the delete and call `FileStore.delete(keys)` *after* the commit. Never
   build a file path from user input; only `FileStore.path(key)`.
 - Uploads: `UploadFile` arrives fully spooled; copy it with `FileStore.save` (thread pool), never read it all
@@ -42,3 +42,7 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   check the compiled SQL (see `unread_count` in `app/api/unread.py`).
 - Anything that adds a room member must set `last_read_id` to the room's newest message id (M07), or the
   whole history counts as unread for them.
+- Account deletion (M08): any request that inserts a row referring to *another* user (contacts, dialog sends,
+  invitations, room bans) must call `hold_users(db, ...)` after its room/pair lock and before the insert, and
+  answer `404 user_not_found` when it returns False. Otherwise a concurrent account deletion turns the insert
+  into a foreign-key 500. Lock order: room rows, pair lock, user rows.
