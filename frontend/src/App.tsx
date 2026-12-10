@@ -6,24 +6,33 @@ import { Box, CircularProgress, Container, Paper, Typography } from "@mui/materi
 import type { User } from "./api/types";
 import { useAuth } from "./auth/AuthContext";
 import { AppHeader } from "./components/AppHeader";
+import { ChatLayout } from "./components/ChatLayout";
 import { HealthStatus } from "./components/HealthStatus";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { PrivateRoomsPage } from "./pages/PrivateRoomsPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { PublicRoomsPage } from "./pages/PublicRoomsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { RoomPage } from "./pages/RoomPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { RealtimeProvider } from "./realtime/RealtimeContext";
+import { RoomsProvider } from "./rooms/RoomsContext";
 
 function HomePage({ user }: { user: User }) {
   return (
-    <Paper sx={{ p: 3, maxWidth: 600, mx: "auto", mt: 4 }}>
-      <Typography variant="h5" component="h1" gutterBottom>
-        Welcome, {user.username}
-      </Typography>
-      <Typography sx={{ mb: 2 }}>Rooms, contacts and messages arrive in the next versions.</Typography>
-      <HealthStatus />
-    </Paper>
+    <ChatLayout>
+      <Paper sx={{ p: 3 }}>
+        <Typography variant="h5" component="h1" gutterBottom>
+          Welcome, {user.username}
+        </Typography>
+        <Typography sx={{ mb: 2 }}>
+          Pick a room on the right, browse the public rooms, or create your own. Messages arrive in the next version.
+        </Typography>
+        <HealthStatus />
+      </Paper>
+    </ChatLayout>
   );
 }
 
@@ -45,8 +54,9 @@ export function App() {
   const { state } = useAuth();
   return (
     <RealtimeProvider>
+      <RoomsProvider>
       <AppHeader />
-      <Container component="main" sx={{ pb: 4 }}>
+      <Container component="main" maxWidth="xl" sx={{ pb: 4 }}>
         {state.status === "loading" ? (
           <Box sx={{ display: "flex", justifyContent: "center", mt: 6 }} role="status" aria-live="polite">
             <CircularProgress aria-label="Loading" />
@@ -54,6 +64,9 @@ export function App() {
         ) : (
           <Routes>
             <Route path="/" element={<RequireUser render={(user) => <HomePage user={user} />} />} />
+            <Route path="/rooms" element={<RequireUser render={() => <PublicRoomsPage />} />} />
+            <Route path="/rooms/private" element={<RequireUser render={() => <PrivateRoomsPage />} />} />
+            <Route path="/rooms/:id" element={<RequireUser render={(user) => <RoomPage meId={user.id} />} />} />
             <Route path="/sessions" element={<RequireUser render={() => <SessionsPage />} />} />
             <Route path="/profile" element={<RequireUser render={(user) => <ProfilePage user={user} />} />} />
             <Route
@@ -78,6 +91,7 @@ export function App() {
           </Routes>
         )}
       </Container>
+      </RoomsProvider>
     </RealtimeProvider>
   );
 }

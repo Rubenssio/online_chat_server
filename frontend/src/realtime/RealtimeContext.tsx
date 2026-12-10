@@ -1,7 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "../auth/AuthContext";
-import { CLOSE_FORBIDDEN_ORIGIN, CLOSE_NOT_AUTHENTICATED, parseServerFrame, type PresenceStatus } from "./protocol";
+import {
+  CLOSE_FORBIDDEN_ORIGIN,
+  CLOSE_NOT_AUTHENTICATED,
+  parseServerFrame,
+  type PresenceStatus,
+  type ServerFrame,
+} from "./protocol";
 
 /** Tell the server about user activity at most this often per tab (docs/api.md). */
 export const ACTIVITY_THROTTLE_MS = 5000;
@@ -14,7 +20,11 @@ type RealtimeValue = {
   /** True while this tab's socket is open and has received `ready`. */
   connected: boolean;
   statusOf: (userId: number) => PresenceStatus;
+  /** Calls `listener` with every frame this tab receives (including `ready` after each reconnect). */
+  subscribe: (listener: FrameListener) => () => void;
 };
+
+export type FrameListener = (frame: ServerFrame) => void;
 
 const RealtimeContext = createContext<RealtimeValue | null>(null);
 
@@ -32,6 +42,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const userId = state.status === "signedIn" ? state.user.id : null;
   const [presence, setPresence] = useState<ReadonlyMap<number, PresenceStatus>>(() => new Map());
   const [connected, setConnected] = useState(false);
+  const listeners = useRef(new Set<FrameListener>());
 
   useEffect(() => {
     if (userId === null) return;
@@ -47,6 +58,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       ws.onmessage = (event: MessageEvent) => {
         if (typeof event.data !== "string") return;
         const frame = parseServerFrame(event.data);
+        if (frame) for (const listener of listeners.current) listener(frame);
         if (frame?.type === "ready") {
           attempts = 0;
           // Opening the socket already counts as activity on the server.
@@ -106,7 +118,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     (id: number): PresenceStatus => (connected ? (presence.get(id) ?? "offline") : "offline"),
     [connected, presence],
   );
-  const value = useMemo(() => ({ connected, statusOf }), [connected, statusOf]);
+  const subscribe = useCallback((listener: FrameListener) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+  const value = useMemo(() => ({ connected, statusOf, subscribe }), [connected, statusOf, subscribe]);
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
 }
 

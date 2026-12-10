@@ -1,6 +1,6 @@
 # Architecture
 
-Status: M02 (realtime and presence). Sections marked *planned* describe what later milestones add.
+Status: M03 (rooms). Sections marked *planned* describe what later milestones add.
 
 ## Overview
 
@@ -39,6 +39,7 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/auth.py` password hashing, session tokens, the `Auth` dependency (current user + session).
 - `app/ratelimit.py` in-memory per-IP rate limits for auth endpoints; `app/mail.py` SMTP / in-memory mailer.
 - `app/realtime.py` the realtime hub: open sockets and presence (`app.state.realtime`).
+- `app/api/rooms.py` rooms, membership, moderation and invitations; authorization next to each route.
 - `app/api/ws.py` the `/ws` endpoint: Origin and cookie check, then one reader and one writer task per socket.
 - HTTP contract: `docs/api.md`.
 - `alembic/` migrations.
@@ -51,8 +52,27 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
   `created_at`, `last_seen_at` (written at most once a minute). Expires `SESSION_TTL_DAYS` after last use.
 - `password_reset_tokens`: SHA-256 of the mailed token, `expires_at` (1 hour), `used_at` (single use).
 
-*Planned* (M03 onwards): rooms, memberships, bans, invitations, friendships, user bans, dialogs, messages,
-attachments, read markers.
+- `rooms`: name (unique on `lower(name)`), description, `is_public`, `owner_id` (cascade: deleting the owner's
+  account deletes the room, 2.1.5).
+- `room_members` (room, user) with `is_admin`. The owner always has a row with `is_admin = true`; "owner" is
+  derived from `rooms.owner_id`, never stored twice.
+- `room_bans` (room, user) with `banned_by_id` (set null if that account goes) and `created_at`.
+- `room_invitations` (room, user) with `invited_by_id`; used up by joining, deleted by a ban.
+- Everything hanging off a room cascades on delete in the database (`ON DELETE CASCADE`), so deleting a room
+  is one statement.
+
+*Planned* (M04 onwards): friendships, user bans, dialogs, messages, attachments, read markers.
+
+## Rooms (M03)
+
+Contract: `docs/api.md`, section M03. Private rooms answer 404 to non-members, so their existence does not
+leak. Every request that changes membership, roles, bans or invitations first takes `SELECT ... FOR UPDATE`
+on the room row: changes to one room are serialized, so a join cannot slip in between a ban's checks and
+its write (3.6). After the commit the server sends refetch hints over the WebSocket (`room_changed` to
+members, `room_removed` to whoever lost access, `invitations_changed` to invitees). Hints carry no room
+data, so nothing leaks to a user who just lost access; clients refetch through the authorized HTTP API.
+The frontend keeps the user's rooms and invitations in `RoomsProvider` and refetches after every
+(re)connect, since hints sent while a socket was down are lost.
 
 ## Authentication (ADR 0002)
 
