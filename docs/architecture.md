@@ -1,6 +1,6 @@
 # Architecture
 
-Status: M03 (rooms). Sections marked *planned* describe what later milestones add.
+Status: M04 (room messaging). Sections marked *planned* describe what later milestones add.
 
 ## Overview
 
@@ -40,6 +40,7 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/ratelimit.py` in-memory per-IP rate limits for auth endpoints; `app/mail.py` SMTP / in-memory mailer.
 - `app/realtime.py` the realtime hub: open sockets and presence (`app.state.realtime`).
 - `app/api/rooms.py` rooms, membership, moderation and invitations; authorization next to each route.
+- `app/api/messages.py` room messages: history, send, reply, edit, delete; reuses the room access checks.
 - `app/api/ws.py` the `/ws` endpoint: Origin and cookie check, then one reader and one writer task per socket.
 - HTTP contract: `docs/api.md`.
 - `alembic/` migrations.
@@ -61,7 +62,12 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - Everything hanging off a room cascades on delete in the database (`ON DELETE CASCADE`), so deleting a room
   is one statement.
 
-*Planned* (M04 onwards): friendships, user bans, dialogs, messages, attachments, read markers.
+- `messages`: `room_id` (cascade with the room), `author_id` (set null when the account goes, 2.1.5), `text`
+  (3 KB UTF-8 limit checked by the API), `reply_to_id` (self reference, set null when the original is
+  deleted), `created_at`, `edited_at`. Index `(room_id, id)` serves keyset paging; id order is
+  chronological order.
+
+*Planned* (M05 onwards): friendships, user bans, dialogs, attachments, read markers.
 
 ## Rooms (M03)
 
@@ -73,6 +79,18 @@ members, `room_removed` to whoever lost access, `invitations_changed` to invitee
 data, so nothing leaks to a user who just lost access; clients refetch through the authorized HTTP API.
 The frontend keeps the user's rooms and invitations in `RoomsProvider` and refetches after every
 (re)connect, since hints sent while a socket was down are lost.
+
+## Messages (M04)
+
+Contract: `docs/api.md`, section M04. History is keyset-paged by message id (`id < before`, newest first,
+`limit + 1` rows to know `has_more`), so a page deep in a 10,000-message room costs the same as the newest.
+Sends, edits and deletes take `FOR SHARE` on the room row: they run in parallel with each other, but a ban
+or removal (`FOR UPDATE`) waits for them and they wait for it, so nobody posts after their ban committed.
+After the commit the server pushes the message (`message_created`, `message_updated`, `message_deleted`)
+to the sockets of the room's members as of that moment. Unlike room hints these frames carry data, which
+is safe because the recipient list is computed after the commit from the membership table. The frontend
+places messages by id, and reloads the newest page after every reconnect (frames sent while the socket was
+down are lost). Offline users read what they missed from history when they next open the room (2.5.6).
 
 ## Authentication (ADR 0002)
 

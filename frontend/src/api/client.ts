@@ -81,6 +81,9 @@ const MESSAGES: Record<string, string> = {
   already_member: "That user is already a member.",
   user_banned: "That user is banned from this room. Unban them first.",
   invitation_not_found: "That invitation no longer exists.",
+  reply_not_found: "The message you are replying to was deleted.",
+  message_not_found: "That message no longer exists.",
+  not_author: "Only the author can do that.",
 };
 
 /** A sentence for the user describing an error from apiRequest. */

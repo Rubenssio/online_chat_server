@@ -7,6 +7,7 @@ import { ApiError, errorMessage } from "../api/client";
 import { roomsApi, type Member, type Room } from "../api/rooms";
 import { ChatLayout } from "../components/ChatLayout";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { RoomChat } from "../messages/RoomChat";
 import { useRealtime } from "../realtime/RealtimeContext";
 import { InviteForm } from "../rooms/InviteForm";
 import { ManageRoomDialog } from "../rooms/ManageRoomDialog";
@@ -22,7 +23,7 @@ const REMOVED_TEXT = {
 
 type Removed = keyof typeof REMOVED_TEXT;
 
-/** One room: header, (messages from M04), members with presence, and the room's actions (2.4.x). */
+/** One room: header, messages, members with presence, and the room's actions (2.4.x). */
 export function RoomPage({ meId }: { meId: number }) {
   const params = useParams();
   const roomId = Number(params.id);
@@ -166,13 +167,15 @@ function RoomView({ roomId, meId }: { roomId: number; meId: number }) {
           </Alert>
         )}
       </Paper>
-      <Paper sx={{ p: 3, minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Typography color="text.secondary">
-          {isMember
-            ? "Messages will appear here in the next version."
-            : `${room.member_count} member${room.member_count === 1 ? "" : "s"}. Join the room to take part.`}
-        </Typography>
-      </Paper>
+      {isMember ? (
+        <RoomChat roomId={roomId} meId={meId} canModerate={isAdmin} />
+      ) : (
+        <Paper sx={{ p: 3, minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Typography color="text.secondary">
+            {`${room.member_count} member${room.member_count === 1 ? "" : "s"}. Join the room to read and send messages.`}
+          </Typography>
+        </Paper>
+      )}
       {isAdmin && (
         <ManageRoomDialog
           open={managing}
