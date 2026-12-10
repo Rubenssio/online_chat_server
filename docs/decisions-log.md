@@ -279,3 +279,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   `docs/api.md`.
 - [routine] Review of PR #16: round 1 MERGE with 5 non-blocking findings; fixed 1 (an older mark-read answer
   no longer overwrites a newer one). The rest are in `docs/followups.md`.
+- [routine] Released v0.8.0: PR #17 dev -> main, tag on the merge commit c5b835c.
