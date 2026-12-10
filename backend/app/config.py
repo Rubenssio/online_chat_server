@@ -5,6 +5,7 @@ A hosted deployment overrides them through the environment only.
 """
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,6 +15,26 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://chat:chat@localhost:5432/chat"
     log_level: str = "info"
+
+    # Public address of the app, used in links sent by mail.
+    public_url: str = "http://localhost:3080"
+
+    # Sessions (ADR 0002).
+    session_ttl_days: int = 30
+    cookie_secure: bool = False
+
+    # Mail. `smtp` sends through the SMTP server below; `memory` keeps mail in a list (tests).
+    mail_backend: Literal["smtp", "memory"] = "smtp"
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+    mail_from: str = "Online Chat <no-reply@chat.local>"
+    # Shown by the reset screen as "where to find the mail" in development. Empty in production.
+    dev_mailbox_url: str = "http://localhost:8025"
+
+    password_reset_ttl_minutes: int = 60
 
 
 @lru_cache
