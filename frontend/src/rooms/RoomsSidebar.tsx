@@ -17,10 +17,13 @@ import {
 } from "@mui/material";
 
 import type { Room } from "../api/rooms";
+import { UnreadBadge } from "../unread/UnreadBadge";
+import { useUnread } from "../unread/UnreadContext";
 import { CreateRoomDialog } from "./CreateRoomDialog";
 import { useRooms } from "./RoomsContext";
 
 function RoomGroup({ title, rooms, currentId }: { title: string; rooms: Room[]; currentId?: number }) {
+  const { countOf } = useUnread();
   return (
     <Box component="section" aria-label={title} sx={{ mb: 1 }}>
       <Typography variant="overline" component="h3">
@@ -41,6 +44,7 @@ function RoomGroup({ title, rooms, currentId }: { title: string; rooms: Room[]; 
                 aria-current={room.id === currentId ? "page" : undefined}
               >
                 <ListItemText primary={`# ${room.name}`} />
+                <UnreadBadge count={countOf({ kind: "room", roomId: room.id })} />
               </ListItemButton>
             </ListItem>
           ))}
@@ -56,6 +60,7 @@ function RoomGroup({ title, rooms, currentId }: { title: string; rooms: Room[]; 
  */
 export function RoomsSidebar({ compact = false, currentId }: { compact?: boolean; currentId?: number }) {
   const { rooms, invitations } = useRooms();
+  const { roomsTotal } = useUnread();
   const [expanded, setExpanded] = useState(!compact);
   const [creating, setCreating] = useState(false);
   const publicRooms = rooms?.filter((r) => r.visibility === "public") ?? [];
@@ -69,6 +74,8 @@ export function RoomsSidebar({ compact = false, currentId }: { compact?: boolean
           <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>
             Rooms
           </Typography>
+          {/* Still visible when the list is collapsed inside a room (4.1.1). */}
+          <UnreadBadge count={roomsTotal} />
         </AccordionSummary>
         <AccordionDetails id="rooms-panel">
           {rooms === null ? (

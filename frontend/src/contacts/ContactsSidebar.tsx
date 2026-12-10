@@ -5,10 +5,13 @@ import { Badge, Box, Button, Link, List, ListItem, ListItemButton, ListItemText,
 import type { UserRef } from "../api/rooms";
 import { PresenceIndicator } from "../components/PresenceIndicator";
 import { useRealtime } from "../realtime/RealtimeContext";
+import { UnreadBadge } from "../unread/UnreadBadge";
+import { useUnread } from "../unread/UnreadContext";
 import { useContacts } from "./ContactsContext";
 
 function PeerLink({ user, currentPeerId, note }: { user: UserRef; currentPeerId?: number; note?: string }) {
   const { statusOf } = useRealtime();
+  const { countOf } = useUnread();
   const current = user.id === currentPeerId;
   return (
     <ListItem disablePadding>
@@ -21,6 +24,7 @@ function PeerLink({ user, currentPeerId, note }: { user: UserRef; currentPeerId?
       >
         <PresenceIndicator status={statusOf(user.id)} hideLabel />
         <ListItemText primary={user.username} secondary={note} />
+        <UnreadBadge count={countOf({ kind: "dialog", peerId: user.id })} />
       </ListItemButton>
     </ListItem>
   );

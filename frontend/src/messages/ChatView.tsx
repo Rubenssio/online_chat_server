@@ -5,6 +5,7 @@ import { Alert, Box, Button, Paper, Typography } from "@mui/material";
 import type { ChatTarget, Message, Outgoing } from "../api/messages";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useRealtime } from "../realtime/RealtimeContext";
+import { useMarkRead } from "../unread/UnreadContext";
 import { MessageComposer } from "./MessageComposer";
 import { MessageItem } from "./MessageItem";
 import { frameIsFor, useChatMessages } from "./useChatMessages";
@@ -42,6 +43,8 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
   const readOnly = readOnlyNotice !== null;
   const { messages, hasMore, loadingOlder, loadOlder } = chat;
   const { subscribe } = useRealtime();
+  // Opening the chat clears its unread indicator, and so does every message shown while it is open (2.7.1).
+  useMarkRead(target, chat.loading ? null : (messages.at(-1)?.id ?? null));
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Message | null>(null);
