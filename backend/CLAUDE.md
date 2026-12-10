@@ -32,3 +32,8 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   and check the pair state after it. Pairs are stored smaller id first (`ordered(x, y)`).
 - Messages: every query on `messages` must be confined to one chat (`Message.room_id == ...` or
   `Message.dialog_id == ...`); the helpers in `app/api/messages.py` take that condition as `chat`.
+- Attachments: anything that deletes messages (message, room, and in M08 account deletion) must collect the
+  `Attachment.storage_key`s *before* the delete and call `FileStore.delete(keys)` *after* the commit. Never
+  build a file path from user input; only `FileStore.path(key)`.
+- Uploads: `UploadFile` arrives fully spooled; copy it with `FileStore.save` (thread pool), never read it all
+  into memory. Tests set `UPLOAD_DIR` to a temp directory in `conftest.py`.

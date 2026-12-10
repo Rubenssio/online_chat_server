@@ -1,6 +1,6 @@
 # Architecture
 
-Status: M05 (contacts and personal dialogs). Sections marked *planned* describe what later milestones add.
+Status: M06 (attachments). Sections marked *planned* describe what later milestones add.
 
 ## Overview
 
@@ -11,7 +11,7 @@ browser ── http://localhost:3080 ──> web (nginx)
                                       └─ /ws      ──> backend:8000 (WebSocket upgrade)
 backend ──> db:5432 (PostgreSQL, not published to the host)
 backend ──> mailpit:1025 (SMTP, dev only; UI on 127.0.0.1:8025)
-backend ──> /data/uploads (named volume, planned in M06)
+backend ──> /data/uploads (named volume `uploads`, attachments)
 ```
 
 One origin for UI, API and WebSocket (ADR 0003), so cookies are first-party and there is no CORS.
@@ -44,6 +44,7 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
   Its chat-independent helpers (paging, reply check, lookup, edit) also serve dialogs.
 - `app/api/contacts.py` friends, friend requests, user bans, and the per-pair lock.
 - `app/api/dialogs.py` personal dialogs on the same message model.
+- `app/api/attachments.py` upload form fields and the authorized download; `app/files.py` the file store.
 - `app/api/ws.py` the `/ws` endpoint: Origin and cookie check, then one reader and one writer task per socket.
 - HTTP contract: `docs/api.md`.
 - `alembic/` migrations.
@@ -78,7 +79,11 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `user_bans` (banner, banned): one-directional; the pair is blocked if either row exists.
 - Rows of a user cascade when the account goes (the M08 account-deletion audit revisits dialogs).
 
-*Planned* (M06 onwards): attachments, read markers.
+- `attachments`: one per message (`message_id` unique, cascade with the message, and so with its room or
+  dialog), random `storage_key` (the file name on disk), original `filename`, `content_type`, `size`,
+  `is_image`, `comment`.
+
+*Planned* (M07 onwards): read markers.
 
 ## Rooms (M03)
 
@@ -119,6 +124,27 @@ row locks were not an option: a pair has no row until it becomes friends or talk
 Realtime: `contacts_changed` is a refetch hint to both users (no data). Dialog message frames reuse the M04
 frames, sent to both participants with `peer_id` set per recipient, so a client routes them without knowing
 dialog ids.
+
+## Attachments (M06)
+
+Contract: `docs/api.md`, section M06. A message carries at most one file, uploaded with the message in one
+multipart request, so there are no unattached uploads. Bytes live in `UPLOAD_DIR` (a named volume) under a
+random 32-hex key; the original name is only in the database, so no user input ever reaches a path.
+
+Upload: the chat access is checked without locks first (non-members cannot fill the disk), the file is copied
+from the request's spool file in a worker thread while counting bytes (20 MiB, or 3 MiB once the first bytes
+say it is an image), then the access checks run again under the usual room/pair lock and message plus
+attachment are inserted in one transaction. A failure after the copy removes the file.
+
+Download: `GET /api/attachments/{id}` checks that the caller can read the chat *now* (room member, or one of
+the dialog's two users), else the same 404 as a missing id. Images are served inline, everything else as a
+download; every response gets a sandboxing CSP and `nosniff`, so an uploaded HTML or SVG file cannot run
+script on our origin. `Cache-Control: private, no-cache` makes the browser ask again, so lost access applies.
+
+Deletion: rows cascade in the database; the files are removed after the commit (message delete, room delete).
+A crash in between leaves orphans, which a sweep at startup removes (it compares the directory with the
+table; safe because no upload is in flight before the server accepts requests). nginx allows request bodies
+up to 25 MB.
 
 ## Authentication (ADR 0002)
 
