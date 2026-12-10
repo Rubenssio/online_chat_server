@@ -401,7 +401,9 @@ async def join_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> RoomOut:
             .where(RoomInvitation.room_id == room_id, RoomInvitation.user_id == me)
             .returning(RoomInvitation.user_id)
         )
-        db.add(RoomMember(room_id=room_id, user_id=me, is_admin=False))
+        # History from before joining is not unread (2.7.1). The room lock keeps sends out until the commit.
+        newest = await db.scalar(select(func.max(Message.id)).where(Message.room_id == room_id))
+        db.add(RoomMember(room_id=room_id, user_id=me, is_admin=False, last_read_id=newest or 0))
         await db.commit()
         await _room_changed(db, hub, room_id)
         if used is not None:

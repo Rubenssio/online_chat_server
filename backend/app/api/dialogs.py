@@ -9,7 +9,7 @@ Frames go to both participants, each with `peer_id` from their own point of view
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, false, func, or_, select
+from sqlalchemy import ColumnElement, false, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +41,7 @@ from app.api.messages import (
     page_of,
 )
 from app.api.rooms import Db, Hub, Id, UserRef
+from app.api.unread import ReadMarker, ReadResult, advance, notify_unread, unread_count
 from app.auth import Auth
 from app.files import clean_filename
 from app.models import Dialog, Friendship, Message, User, UserBan
@@ -181,6 +182,29 @@ async def get_dialog(user_id: Id, auth: Auth, db: Db) -> DialogOut:
         state=await pair_state(db, me, peer.id),
         last_message_id=last_id,
     )
+
+
+@router.post("/dialogs/{user_id}/read")
+async def read_dialog(user_id: Id, body: ReadMarker, auth: Auth, db: Db, hub: Hub) -> ReadResult:
+    """Move the caller's read marker (2.7.1). Allowed in every state: a frozen history can be read too."""
+    me = auth.user.id
+    peer = await _peer(db, me, user_id)
+    dialog_id = await _dialog_id(db, me, peer.id)
+    count = 0
+    if dialog_id is not None:
+        chat = Message.dialog_id == dialog_id
+        mine = Dialog.user_a_last_read_id if me < peer.id else Dialog.user_b_last_read_id
+        marker = await db.scalar(
+            update(Dialog)
+            .where(Dialog.id == dialog_id)
+            .values({mine: advance(mine, body.message_id, chat)})
+            .returning(mine)
+        )
+        await db.commit()
+        if marker is not None:
+            count = await db.scalar(select(unread_count(chat, marker, me))) or 0
+    notify_unread(hub, me, room_id=None, peer_id=peer.id, count=count)
+    return ReadResult(count=count)
 
 
 # ---- messages ----------------------------------------------------------------------------------------

@@ -22,6 +22,7 @@ import { SessionsPage } from "./pages/SessionsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { RealtimeProvider } from "./realtime/RealtimeContext";
 import { RoomsProvider } from "./rooms/RoomsContext";
+import { UnreadProvider } from "./unread/UnreadContext";
 
 function HomePage({ user }: { user: User }) {
   return (
@@ -59,6 +60,7 @@ export function App() {
     <RealtimeProvider>
       <RoomsProvider>
       <ContactsProvider>
+      <UnreadProvider>
       <AppHeader />
       <Container component="main" maxWidth="xl" sx={{ pb: 4 }}>
         {state.status === "loading" ? (
@@ -97,6 +99,7 @@ export function App() {
           </Routes>
         )}
       </Container>
+      </UnreadProvider>
       </ContactsProvider>
       </RoomsProvider>
     </RealtimeProvider>

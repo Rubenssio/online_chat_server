@@ -1,4 +1,4 @@
-// WebSocket frames (contract: docs/api.md, sections M02-M05). Never cast network JSON: use these guards.
+// WebSocket frames (contract: docs/api.md, sections M02-M07). Never cast network JSON: use these guards.
 import { isMessage, type Message } from "../api/messages";
 
 export type PresenceStatus = "online" | "afk" | "offline";
@@ -27,6 +27,8 @@ export type MessageDeletedFrame = {
 };
 /** Contacts (docs/api.md M05): a hint to refetch friends, requests, bans and dialogs. */
 export type ContactsChangedFrame = { type: "contacts_changed" };
+/** Unread (docs/api.md M07): this user's count for one chat after a read in any of their tabs. */
+export type UnreadFrame = { type: "unread"; room_id: number | null; peer_id: number | null; count: number };
 export type ServerFrame =
   | ReadyFrame
   | PresenceFrame
@@ -36,7 +38,8 @@ export type ServerFrame =
   | MessageCreatedFrame
   | MessageUpdatedFrame
   | MessageDeletedFrame
-  | ContactsChangedFrame;
+  | ContactsChangedFrame
+  | UnreadFrame;
 
 /** Close code: not authenticated, or this browser's session ended. Do not reconnect. */
 export const CLOSE_NOT_AUTHENTICATED = 4401;
@@ -98,5 +101,9 @@ export function parseServerFrame(text: string): ServerFrame | null {
     return { type: "message_deleted", room_id: value.room_id, peer_id: peer, message_id: value.message_id };
   }
   if (value.type === "contacts_changed") return { type: "contacts_changed" };
+  if (value.type === "unread" && typeof value.count === "number") {
+    const room = typeof value.room_id === "number" ? value.room_id : null;
+    if ((room === null) !== (peer === null)) return { type: "unread", room_id: room, peer_id: peer, count: value.count };
+  }
   return null;
 }

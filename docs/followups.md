@@ -56,3 +56,12 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M09] Pasting several files attaches only the first, silently; say so in the UI (source: PR #14).
 - [M10] An upload cancelled during the commit itself can leave a committed message whose file was just
   removed by the cleanup (tiny window) (source: PR #14 round 2).
+- [M10] Unread: `GET /api/unread` replaces the whole map, so a message arriving between the server's snapshot and
+  the response is undercounted until the next reconnect (millisecond window) (source: PR #16).
+- [M10] Unread: another tab can briefly show 0 when a read's count is computed just before a new message commits
+  but its `unread` frame arrives after that message's frame; only when no visible tab shows that chat
+  (source: PR #16).
+- [M08] Test the read-marker migration data step (existing memberships and dialogs start at the newest message)
+  (source: PR #16).
+- [M10] `unread.py` raises `HTTPException` directly instead of an `_error` helper; fold into the shared helper
+  (source: PR #16).
