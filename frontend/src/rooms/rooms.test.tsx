@@ -62,6 +62,7 @@ function roomRoutes(r: Room, members: Member[] = MEMBERS): Routes {
   return {
     [`GET /api/rooms/${r.id}`]: { status: 200, body: r },
     [`GET /api/rooms/${r.id}/members`]: { status: 200, body: members },
+    [`GET /api/rooms/${r.id}/messages?limit=50`]: { status: 200, body: { items: [], has_more: false } },
   };
 }
 
