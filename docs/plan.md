@@ -5,10 +5,15 @@ Requirement IDs refer to `docs/requirements.md`.
 
 ## Core (v1.0.0 = everything in sections 1-5 and 7)
 
-- [ ] M00 Foundation (tag v0.1.0). Backend and frontend skeletons, Docker Compose (db, backend, web/nginx,
+- [x] P00 Preflight (no tag). Work through `docs/preflight.md` exactly as it says. Keep it short:
+  this milestone proves the unattended setup works, it builds nothing. Skip the test-writer and
+  reviewer steps for this milestone only.
+  Done 2026-12-10: passed with workarounds (PR #1, tag `preflight-ok`); see `docs/preflight.md`.
+- [x] M00 Foundation (tag v0.1.0). Backend and frontend skeletons, Docker Compose (db, backend, web/nginx,
   mailpit), health endpoint shown in the UI, ruff/pyright/pytest/Vitest/pre-commit, GitHub Actions CI,
   README, `docs/architecture.md`, ADRs for the stack decisions in CLAUDE.md, area CLAUDE.md files,
   fill in a "Commands" section in the root CLAUDE.md. Create `.gitignore` entries as needed.
+  Done 2026-12-10: PR #2; stack runs with `docker compose up`, health shown in UI, CI green, ADRs 0001-0005.
 - [ ] M01 Accounts and sessions (v0.2.0). 2.1.1-2.1.4, 2.2.4, 3.5. Register, sign in/out, persistent login,
   password change, password reset through Mailpit, active sessions screen with browser/IP and revoke.
 - [ ] M02 Realtime and presence (v0.3.0). 2.2.1-2.2.3, 2.7.2, 3.2. WebSocket gateway, multi-tab

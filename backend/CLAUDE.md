@@ -1,0 +1,19 @@
+# Backend (FastAPI)
+
+The why and the gotchas. Structure is in `docs/architecture.md`.
+
+- All HTTP routes live under `/api` (prefix set in `app/main.py`). nginx proxies `/api/` unchanged.
+- Settings come only from env vars via `app.config.get_settings()` (cached). Every setting needs a dev
+  default that works inside Compose; add it to `.env.example` too.
+- Use the `get_session` dependency for DB access; never create engines in request code.
+- New models: put them in `app/models/` and import the module in `app/models/__init__.py`, or Alembic's
+  autogenerate will not see them. Generate migrations inside Docker (the sandbox cannot reach the db):
+  `docker compose -f <abs>/compose.yaml --profile test run --rm backend-test alembic revision --autogenerate -m "..."`.
+  Review the generated file; autogenerate misses some things (server defaults, enum changes).
+- Alembic's `env.py` calls `asyncio.run`; inside async tests call `command.upgrade` via `asyncio.to_thread`.
+- Tests use a real PostgreSQL database `<db>_test`, created on first run by `tests/conftest.py`, which also
+  overrides `DATABASE_URL` before the app is imported. Do not import `app.*` at the top of conftest above
+  that override.
+- Errors: never log secrets, tokens, passwords or cookies.
+- pyright runs in strict mode. Prefer precise types over `# pyright: ignore`; if one is needed, say why.
+- One uvicorn process only (ADR 0004). Do not add `--workers`.

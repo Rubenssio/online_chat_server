@@ -15,8 +15,8 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Write our own code. Consult official docs when needed; never copy from existing chat projects.
 - Never rewrite history: no force push, no rebase, no amend, no deleting `main` or `dev`.
 - Work only inside this repository directory.
-- Docker: manage only this compose project. Other containers run on this machine (ports 8080, 5672,
-  15672 are taken). Never prune, stop or remove anything that is not ours. No `--privileged`, no host mounts
+- Docker: manage only this compose project. Other containers run on this machine (ports 5432, 6379, 8080, 5672,
+  15672 are taken; do not publish our database port to the host). Never prune, stop or remove anything that is not ours. No `--privileged`, no host mounts
   outside this repo.
 - Never commit secrets or `.env`. Commit `.env.example`; compose must work from built-in dev defaults.
 
@@ -33,13 +33,35 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Files: local volume. All config through env vars so a hosted deployment is a config change.
 - Quality tools: ruff (lint + format), pyright, pytest, Vitest, Playwright (in Docker), pre-commit, GitHub Actions.
 
+## Commands
+`C=/home/ruben/code/da-ai-jam-2026-12-10/online_chat_server` below means that literal absolute path.
+- Backend lint/types (sandbox ok): `cd backend && uv run ruff check . && uv run ruff format --check . && uv run pyright`
+- All hooks: `PRE_COMMIT_HOME=$PWD/.cache/pre-commit uv run --project backend pre-commit run --all-files`
+  (hooks are not installed into `.git/hooks`; CI runs the same command).
+- Backend tests (need the db, so Docker): `docker compose -f $C/compose.yaml --profile test run --rm --build backend-test pytest -q`
+- Frontend (sandbox ok): `cd frontend && npm run lint && npm run typecheck && npm test && npm run build`
+- Build / run: `docker compose -f $C/compose.yaml build`, `... up -d --wait`, `... down` (add `-v` to wipe data).
+- Probe the running app: `docker run --rm --network online-chat-server_default curlimages/curl -s http://web/api/health`
+- Screenshot: `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/.local/shots:/out -w /tmp mcr.microsoft.com/playwright:v1.49.0-noble npx -y playwright@1.49.0 screenshot --wait-for-timeout 2000 http://web/ /out/x.png`
+- New migration: `docker compose -f $C/compose.yaml --profile test run --rm backend-test alembic revision --autogenerate -m "msg"`
+
 ## Environment gotchas
 - Nobody is watching. A command that is not permitted is denied, not queued. Do not retry it;
   find another way and note it in `docs/decisions-log.md`.
 - Bash runs in a sandbox: writes only inside this repo, network only to GitHub, PyPI and npm.
   Assume the sandbox cannot reach host `localhost`. Anything that needs the database or the running app
   runs through Docker: `docker compose run --rm ...` or `docker compose exec ...`.
-- Files created by containers on bind mounts must not end up root-owned: pass `--user "$(id -u):$(id -g)"`.
+- Docker works only as a bare, single command (it is excluded from the sandbox). Inside a compound command
+  (`cd x && docker ...`, pipes, `$(...)`) it runs sandboxed and the socket is denied. Use absolute paths:
+  `docker compose -f /abs/path/compose.yaml ...`. To reach a running service, use a container on the
+  compose network, not host `localhost`.
+- In a `docker run ... curlimages/curl` probe, use `--header`, not `-H`: a `-H` anywhere in the command
+  is denied (it looks like Docker's own host flag).
+- Files created by containers on bind mounts must not end up root-owned: pass `--user 1000:1000`
+  (literal; `$(id -u)` would make the command compound).
+- `.git/config` is read-only in the sandbox: `git push -u` cannot set upstream. Push with `git push origin <branch>`.
+- `uv python install` needs `--no-bin` (it otherwise links into `~/.local/bin`). Python 3.13 is already in `.cache/uv-python`.
+- Playwright: use the `mcr.microsoft.com/playwright:<ver>-noble` Node image; the `playwright/python` image lacks the package.
 - Node 22, uv caches and npm cache are preconfigured through environment variables (`.cache/` is gitignored).
 - GitHub access is a token scoped to this one repo (`GH_TOKEN`). `gh pr review --approve` is impossible
   on your own PR; use `--comment`.
