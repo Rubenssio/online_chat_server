@@ -223,3 +223,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Review of PR #12: round 1 MERGE with 6 non-blocking findings; fixed 3 (dialog row read before
   insert, username trimmed, fewer dialog-list refetches). Round 2 MERGE with one staleness note. The rest are in
   `docs/followups.md`.
+- [routine] Released v0.6.0: PR #13 dev -> main, tag on the merge commit 97e61f3.
