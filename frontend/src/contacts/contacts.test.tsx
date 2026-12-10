@@ -51,6 +51,7 @@ function dm(id: number, overrides: Partial<Message> = {}): Message {
     created_at: "2026-12-10T10:21:00Z",
     edited_at: null,
     reply_to: null,
+    attachment: null,
     ...overrides,
   };
 }

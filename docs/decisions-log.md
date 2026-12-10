@@ -224,3 +224,31 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   insert, username trimmed, fewer dialog-list refetches). Round 2 MERGE with one staleness note. The rest are in
   `docs/followups.md`.
 - [routine] Released v0.6.0: PR #13 dev -> main, tag on the merge commit 97e61f3.
+
+## 2026-12-11 M06 attachments
+- [would-have-asked] One attachment per message, sent together with the message in one multipart request
+  (`POST .../attachments`). Options rejected: upload first and reference ids when sending (needs cleanup of
+  never-sent uploads and ownership checks on ids), or several files per message (not asked for; the wireframe
+  shows one file per message).
+- [would-have-asked] "Image" is decided by content (PNG, JPEG, GIF, WebP signatures), not by name or declared
+  type. An image over 3 MB is refused (`413 image_too_large`), not silently stored as a 20 MB file: 3.4 sets an
+  image limit, so honouring it literally. Limits are MiB (20971520 / 3145728 bytes).
+- [would-have-asked] Security of downloads: only images are served `inline`; everything else (SVG and HTML
+  included) is `attachment` with `application/octet-stream`, and every download gets
+  `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. No access and unknown id both give
+  `404 attachment_not_found`. `Cache-Control: private, no-cache`, so lost access applies to cached copies too.
+- [would-have-asked] Message text may be empty when an attachment is present; the attachment's comment is a
+  separate field (wireframe shows both). Editing changes only the text and cannot empty it.
+- [would-have-asked] Deleting a message deletes its file (it can no longer be reached); deleting a room
+  deletes all its files (2.4.6). Files are removed after the commit; a startup sweep removes files without a
+  row (left by a crash). Account deletion (M08) must collect the files of owned rooms the same way.
+- [would-have-asked] Upload order: access check without locks, store the file, then the usual checks under
+  the room/pair lock and insert. Non-members cannot fill the disk, and the file copy does not hold a lock that
+  bans wait for. A file stored for a request that then fails is removed at once.
+- [would-have-asked] New runtime dependency `python-multipart` (FastAPI needs it to parse forms).
+- [routine] Files stored flat under 32-hex random names in `UPLOAD_DIR` (named volume `uploads`); the
+  directory is created in the image so a fresh volume belongs to the app user.
+- [routine] `ReplyRef` gains `attachment_name`, so a quote of a file-only message shows the file name.
+- [routine] Test-writer edited M04/M05 tests to the new `Message` shape; two of its M06 tests befriended a
+  pair twice (409) and were fixed. A UI test that allocated 3 MB slowed the parallel Vitest run enough to make
+  an unrelated `findBy` time out; it now fakes the size.
