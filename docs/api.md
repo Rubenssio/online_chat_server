@@ -465,3 +465,69 @@ are serialized, so concurrent requests cannot leave a friendship next to a ban.
   - `{"type": "message_updated", "message": Message, "peer_id": int}`
   - `{"type": "message_deleted", "room_id": null, "peer_id": int, "message_id": int}`
   Room frames are unchanged (no `peer_id`).
+
+## M06 Attachments
+
+All routes are *auth*. Order of checks: `401`, then `422` (form and path validation), then the route's checks
+in the order listed. Uploads are `multipart/form-data` (the CSRF header rule applies as to every `POST`).
+
+### Concepts
+- A message may carry **one attachment** (a file or an image) next to its text (2.6.1). A message with an
+  attachment may have empty text. Attachments work the same in rooms and dialogs (2.5.1).
+- The attachment is created together with its message by one upload request; there is no separate "upload
+  first, send later" step, so no unattached files exist.
+- **Image**: a file whose content (not its name or declared type) is PNG, JPEG, GIF or WebP. Everything else
+  is a **file** and is always offered as a download, never displayed by the browser.
+- Limits (3.4): a file at most 20 MiB (20971520 bytes), an image at most 3 MiB (3145728 bytes). An image over
+  3 MiB is refused, not stored as a file. Empty (0-byte) uploads are refused.
+- **Access** (2.6.4, 2.6.5, 2.4.8): an attachment can be downloaded only by users who can read its chat now:
+  current members of the room, or either participant of the dialog (also when the dialog is frozen). Losing
+  room membership (leave, removal, ban) removes access at once, also for the uploader. The file stays stored.
+- **Deletion**: deleting the message deletes its file. Deleting a room deletes all its files (2.4.6).
+
+### Objects
+- `Attachment`: `{"id": int, "filename": str, "size": int, "content_type": str, "is_image": bool,
+  "comment": str}`. `filename` is the original file name (2.6.3) as described below. `size` in bytes.
+  `content_type` is `image/png`, `image/jpeg`, `image/gif` or `image/webp` for images, else
+  `application/octet-stream`. `comment` is `""` when none was given.
+- `Message` (M04) gains `"attachment": Attachment | null`. Every endpoint and frame that returns a `Message`
+  includes it (history pages, send, edit, `message_created`, `message_updated`).
+- `ReplyRef` (M04) gains `"attachment_name": str | null`: the replied-to message's attachment file name, so a
+  quote of a message without text can still be shown.
+
+### Field rules (form fields)
+- `file`: required, one file part. Missing: `422`.
+- `text`: optional, default `""`. Same rules as M04 message text, except that it may be empty: a value that is
+  empty or only whitespace is stored as `""`. Over 3072 bytes or with control characters: `422`.
+- `comment`: optional, default `""`. Line endings `\r\n` and `\r` become `\n` (browsers send form text with
+  `\r\n`), then trimmed; at most 500 characters; no control characters (Unicode Cc)
+  other than `\n`; else `422`.
+- `reply_to_id`: optional integer >= 1, else `422`.
+- File name: taken from the part's `filename`. Anything up to the last `/` or `\` is dropped (some browsers
+  send a path), control characters are removed, surrounding whitespace is trimmed, and the result is cut to
+  255 characters. If nothing is left it becomes `file`. Otherwise kept exactly (any Unicode).
+
+### `POST /api/rooms/{id}/attachments` (member)
+Form fields above. `201` with `Message` (with `attachment`). Errors after validation, in this order:
+`404 room_not_found`, `403 not_a_member` (as in M04), `422 empty_file`, `413 file_too_large`,
+`413 image_too_large`, `404 reply_not_found`. The message is pushed with `message_created` like any message.
+
+### `POST /api/dialogs/{user_id}/attachments`
+Form fields above. `201` with `Message`. Errors after validation, in this order: `409 cannot_target_self`,
+`404 user_not_found`, `403 blocked`, `403 not_friends`, `422 empty_file`, `413 file_too_large`,
+`413 image_too_large`, `404 reply_not_found`.
+
+### `GET /api/attachments/{id}`
+`200` with the file's bytes. Headers:
+- `Content-Type`: the attachment's `content_type`.
+- `Content-Disposition`: `inline` for images, `attachment` for files, with the original file name
+  (`filename*=UTF-8''...` when it is not plain ASCII).
+- `Content-Security-Policy: default-src 'none'; sandbox`, `X-Content-Type-Options: nosniff`.
+- `Cache-Control: private, no-cache` (a browser must ask again, so lost access takes effect).
+Errors: `404 attachment_not_found` when the attachment does not exist *or* the caller may not read its chat
+(the same answer, so ids do not reveal anything).
+
+### Editing and deleting
+- `PATCH` of a message (M04, M05) changes only its text and keeps the attachment; the text rule of M04 applies
+  (it cannot be set to empty).
+- `DELETE` of a message (M04, M05) also deletes its attachment and the stored file.
