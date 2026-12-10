@@ -7,7 +7,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from app.api import attachments, auth, contacts, dialogs, health, messages, rooms, sessions, unread, ws
+from app.api import (
+    account,
+    attachments,
+    auth,
+    contacts,
+    dialogs,
+    health,
+    messages,
+    rooms,
+    sessions,
+    unread,
+    ws,
+)
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.files import FileStore
@@ -50,6 +62,7 @@ def create_app() -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
+    app.include_router(account.router, prefix="/api")
     app.include_router(sessions.router, prefix="/api")
     app.include_router(rooms.router, prefix="/api")
     app.include_router(messages.router, prefix="/api")
