@@ -5,9 +5,10 @@ Requirement IDs refer to `docs/requirements.md`.
 
 ## Core (v1.0.0 = everything in sections 1-5 and 7)
 
-- [ ] P00 Preflight (no tag). Work through `docs/preflight.md` exactly as it says. Keep it short:
+- [x] P00 Preflight (no tag). Work through `docs/preflight.md` exactly as it says. Keep it short:
   this milestone proves the unattended setup works, it builds nothing. Skip the test-writer and
   reviewer steps for this milestone only.
+  Done 2026-12-10: passed with workarounds (PR #1, tag `preflight-ok`); see `docs/preflight.md`.
 - [ ] M00 Foundation (tag v0.1.0). Backend and frontend skeletons, Docker Compose (db, backend, web/nginx,
   mailpit), health endpoint shown in the UI, ruff/pyright/pytest/Vitest/pre-commit, GitHub Actions CI,
   README, `docs/architecture.md`, ADRs for the stack decisions in CLAUDE.md, area CLAUDE.md files,

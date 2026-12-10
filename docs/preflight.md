@@ -12,7 +12,7 @@ How to run it (builder):
    and add a "Gotcha" line to CLAUDE.md if later sessions need to know it.
 5. Set the Result line, merge the PR to `dev`, tick P00 in `docs/plan.md`, then stop.
 
-**Result: PENDING** (set to `PASSED`, or `PASSED WITH WORKAROUNDS`, or `FAILED`, with date and time)
+**Result: PASSED WITH WORKAROUNDS** (2026-12-10 23:40). 17 PASS, 1 expected FAIL (check 9, host localhost unreachable from the sandbox; use a container on the compose network). Workarounds are in CLAUDE.md Environment gotchas.
 
 | # | Check | Status | Note |
 |---|---|---|---|
@@ -32,5 +32,5 @@ How to run it (builder):
 | 14 | Subagent: the `reviewer` agent can be spawned and returns a one-line answer | PASS | Replied "reviewer agent OK chore/p00-preflight". |
 | 15 | WebSearch returns results for "FastAPI websockets documentation" | PASS | Top result: fastapi.tiangolo.com/advanced/websockets/. |
 | 16 | `gh pr review <n> --comment` posts a comment on the draft PR | PASS | `gh pr review 1 --comment` posted. |
-| 17 | Mark the PR ready and merge it with `gh pr merge --merge --delete-branch` | PENDING | |
-| 18 | Push a tag `preflight-ok` on the merge commit | PENDING | |
+| 17 | Mark the PR ready and merge it with `gh pr merge --merge --delete-branch` | PASS | PR #1 marked ready, merged as 6a67731, branch deleted. |
+| 18 | Push a tag `preflight-ok` on the merge commit | PASS | Annotated tag `preflight-ok` on 6a67731 pushed. |
