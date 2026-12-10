@@ -42,3 +42,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M08] A dialog send whose peer account is deleted mid-request reports `reply_not_found` (foreign key error
   mapped by `insert_message`); map by constraint name once account deletion lands (source: PR #12).
 - [M10] `_error` helper is repeated in contacts, dialogs, messages and rooms modules (source: PR #12).
+- [M07] Sidebar dialog list is not refetched for messages from already listed peers, so `last_message_id` and
+  the "Other dialogs" order go stale until a reconnect or contact change; update from the frame when unread
+  indicators land (source: PR #12 round 2).

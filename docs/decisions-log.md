@@ -220,3 +220,6 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   `ChatTarget` of room or dialog; the M04 follow-up race (older page vs reload) fixed there.
 - [routine] Sidebar: friends with presence, then "Other dialogs" (former friends, blocked), and a request
   count linking to the Contacts page. Header gets a Contacts link.
+- [routine] Review of PR #12: round 1 MERGE with 6 non-blocking findings; fixed 3 (dialog row read before
+  insert, username trimmed, fewer dialog-list refetches). Round 2 MERGE with one staleness note. The rest are in
+  `docs/followups.md`.

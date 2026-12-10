@@ -26,8 +26,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M04 Room messaging (v0.5.0). 2.5.2-2.5.6, 3.2, 3.3, 4.2, 4.3. Send/receive, multiline, emoji, 3 KB
   limit, replies, edit with indicator, delete, keyset-paginated history with infinite scroll, autoscroll rules.
   Done 2026-12-11: PR #10; 454 backend + 70 UI tests, e2e with two browsers through nginx (14 checks, 69 ms delivery).
-- [ ] M05 Contacts and personal dialogs (v0.6.0). 2.3.1-2.3.6, 2.5.1. Friend requests, confirmation,
+- [x] M05 Contacts and personal dialogs (v0.6.0). 2.3.1-2.3.6, 2.5.1. Friend requests, confirmation,
   removal, user-to-user ban with frozen history, personal chats on the same chat model.
+  Done 2026-12-11: PR #12; 653 backend + 83 UI tests, e2e with three browsers through nginx (15 checks).
 - [ ] M06 Attachments (v0.7.0). 2.6.1-2.6.5, 3.4. Upload button and paste, 20 MB / 3 MB limits, original
   file name, comment, access control, deletion with the room.
 - [ ] M07 Unread indicators (v0.8.0). 2.7.1, 4.4. Per-room and per-contact, cleared on open, delivery to
