@@ -15,8 +15,8 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Write our own code. Consult official docs when needed; never copy from existing chat projects.
 - Never rewrite history: no force push, no rebase, no amend, no deleting `main` or `dev`.
 - Work only inside this repository directory.
-- Docker: manage only this compose project. Other containers run on this machine (ports 8080, 5672,
-  15672 are taken). Never prune, stop or remove anything that is not ours. No `--privileged`, no host mounts
+- Docker: manage only this compose project. Other containers run on this machine (ports 5432, 6379, 8080, 5672,
+  15672 are taken; do not publish our database port to the host). Never prune, stop or remove anything that is not ours. No `--privileged`, no host mounts
   outside this repo.
 - Never commit secrets or `.env`. Commit `.env.example`; compose must work from built-in dev defaults.
 
