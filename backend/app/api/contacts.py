@@ -206,7 +206,8 @@ async def list_requests(auth: Auth, db: Db) -> FriendRequests:
 @router.post("/friend-requests", status_code=status.HTTP_201_CREATED)
 async def send_request(body: FriendRequestCreate, auth: Auth, db: Db, hub: Hub) -> RequestResult:
     me = auth.user.id
-    target = await db.scalar(select(User).where(func.lower(User.username) == body.username.lower()))
+    name = body.username.strip().lower()
+    target = await db.scalar(select(User).where(func.lower(User.username) == name))
     if target is None:
         raise _error(status.HTTP_404_NOT_FOUND, "user_not_found")
     if target.id == me:

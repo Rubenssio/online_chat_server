@@ -61,17 +61,21 @@ async def _dialog_id(db: AsyncSession, x: int, y: int) -> int | None:
 
 
 async def _get_or_create_dialog(db: AsyncSession, x: int, y: int) -> int:
+    """The pair's dialog id. Reads first, so later sends neither write the row nor wait on each other."""
+    existing = await _dialog_id(db, x, y)
+    if existing is not None:
+        return existing
     a, b = ordered(x, y)
-    # A no-op update on conflict makes RETURNING give the id whether the row is new or not.
-    dialog_id = await db.scalar(
-        insert(Dialog)
-        .values(user_a_id=a, user_b_id=b)
-        .on_conflict_do_update(constraint="uq_dialogs_pair", set_={"user_a_id": a})
-        .returning(Dialog.id)
+    created = await db.scalar(
+        insert(Dialog).values(user_a_id=a, user_b_id=b).on_conflict_do_nothing().returning(Dialog.id)
     )
-    if dialog_id is None:  # RETURNING always yields a row here; this only narrows the type
-        raise RuntimeError("dialog upsert returned no row")
-    return dialog_id
+    if created is not None:
+        return created
+    # Another first message created it at the same moment; it is committed now (the insert waited for it).
+    raced = await _dialog_id(db, x, y)
+    if raced is None:
+        raise RuntimeError("dialog vanished after a conflicting insert")
+    return raced
 
 
 def _chat(dialog_id: int | None) -> ColumnElement[bool]:

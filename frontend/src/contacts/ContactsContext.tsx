@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { contactsApi, type Dialog, type Friend, type FriendRequests, type UserBan } from "../api/contacts";
 import { useAuth } from "../auth/AuthContext";
@@ -30,6 +30,12 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
   const [bans, setBans] = useState<UserBan[] | null>(null);
   const [dialogs, setDialogs] = useState<Dialog[] | null>(null);
 
+  // Peers with a listed dialog: a message from them needs no refetch (read inside the frame listener).
+  const listed = useRef(new Set<number>());
+  useEffect(() => {
+    listed.current = new Set(dialogs?.map((d) => d.peer.id));
+  }, [dialogs]);
+
   // Each list keeps what it had on failure; the next hint or reconnect tries again.
   const loadDialogs = useCallback(async () => {
     try {
@@ -54,7 +60,9 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
     void reload();
     const unsubscribe = subscribe((frame) => {
       if (frame.type === "ready" || frame.type === "contacts_changed") void reload();
-      else if (frame.type === "message_created" && frame.peer_id !== null) void loadDialogs();
+      else if (frame.type === "message_created" && frame.peer_id !== null && !listed.current.has(frame.peer_id)) {
+        void loadDialogs();
+      }
     });
     return () => {
       unsubscribe();
