@@ -311,3 +311,7 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Test-writer wrote 42 acceptance tests from the contract while the backend was built; all passed on
   the first run. Its notes (no `message_deleted` frames for a deleted dialog, files gone before the `204`, an
   orphaned invitation stays usable) went into `docs/api.md`.
+- [routine] Review of PR #18: round 1 MERGE with 6 non-blocking findings; fixed 2 (account deletions are
+  serialized by one advisory lock, so two at once cannot deadlock; the modal cannot be closed mid-request). The
+  dialog reading was flagged for the owner to confirm (see the first M08 entry). The rest are in
+  `docs/followups.md`.

@@ -24,6 +24,7 @@ export function DeleteAccountDialog({ open, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   function close() {
+    if (busy) return; // the deletion is under way; its result decides what happens next
     setPassword("");
     setError(null);
     onClose();
@@ -83,7 +84,9 @@ export function DeleteAccountDialog({ open, onClose }: Props) {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close} disabled={busy}>
+            Cancel
+          </Button>
           <Button type="submit" color="error" variant="contained" disabled={busy}>
             Delete my account
           </Button>

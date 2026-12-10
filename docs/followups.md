@@ -55,3 +55,12 @@ Format: `- [Mxx] finding (source: PR #n)`.
   (source: PR #16).
 - [M10] `unread.py` raises `HTTPException` directly instead of an `_error` helper; fold into the shared helper
   (source: PR #16).
+- [M10] Account deletion reads the user's room list before locking: a room joined or created in another tab
+  during the deletion gets no `room_changed`, and a join/create losing that race answers 500 to the deleting
+  user's own tab (source: PR #18).
+- [M10] Account deletion racing `DELETE /api/rooms/{id}` on a room the user wrote in can deadlock (both
+  cascade through the same message rows); Postgres aborts one with a 500. Rare (source: PR #18).
+- [M09] Account deletion sends `room_changed` only to rooms the user was a member of; rooms where the user was
+  banned or invited keep a stale Banned/Invitations tab until a refetch (source: PR #18).
+- [M10] `room_bans.banned_by_id` and `room_invitations.invited_by_id` have no index; each account deletion
+  scans both tables for the `SET NULL` (source: PR #18).

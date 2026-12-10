@@ -6,7 +6,8 @@ account point at it with `ON DELETE SET NULL` (messages in other rooms, bans and
 This module adds what the database cannot do: lock what concurrent requests may be changing, collect the
 stored files and the people to notify before the rows are gone, and act on both after the commit.
 
-Lock order, the same as every other request: room rows (id order), then the user row. Requests that insert
+Lock order: the account-deletion lock, then room rows (id order), then the user row, the same order as every
+other request. Requests that insert
 rows referring to another user hold that user's row first (`hold_users`), so they finish before the delete or
 see the account gone; none of them fail on a foreign key.
 """
@@ -15,7 +16,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.attachments import Files
@@ -56,6 +57,9 @@ async def delete_account(
     if not await verify_password(auth.user.password_hash, body.password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_password")
 
+    # One deletion at a time: two deletions cascade through each other's rows (a mutual ban, a shared dialog)
+    # in different orders and could deadlock. Deletions are rare, so serializing them costs nothing.
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("account_delete", 0))))
     # Every room the user is in (owned rooms included: the owner is always a member). With the rows locked, no
     # message can be added to an owned room (sends hold FOR SHARE) and no membership change can interleave.
     room_ids = list(await db.scalars(select(RoomMember.room_id).where(RoomMember.user_id == me)))

@@ -22,7 +22,9 @@ from app.files import FileStore, Stored
 from app.models import Message
 from tests.conftest import TEST_DATABASE_URL
 from tests.test_m03_rooms import ClientFactory, ban, create_room, expect, joined, people
+from tests.test_m05_contacts import befriend, befriended, dm, user_ban
 from tests.test_m06_attachments import room_upload_url, upload
+from tests.test_m08_account_deletion import delete_account
 
 
 async def test_3_6_reply_target_gone_maps_to_reply_not_found(make_client: ClientFactory) -> None:
@@ -159,3 +161,21 @@ async def test_3_6_upload_refused_when_access_ends_during_the_copy(
     else:
         expect(response, 404, "room_not_found")
     assert _stored_names(app) == before, "the refused upload left its file behind"
+
+
+async def test_3_6_two_deletions_at_once_both_succeed(make_client: ClientFactory) -> None:
+    """Two users who share a dialog, rooms and a mutual ban delete their accounts at the same moment."""
+    alice, bob = await befriended(make_client, "alice", "bob")
+    await dm(alice, bob, "hi")
+    await dm(bob, alice, "hello")
+    for owner, other in ((alice, bob), (bob, alice)):
+        room = await create_room(owner, f"room-of-{owner.username}")
+        await joined(other, room["id"])
+    expect(await user_ban(alice, bob.id), 204)
+    expect(await user_ban(bob, alice.id), 204)
+    for _ in range(3):
+        results = await asyncio.gather(delete_account(alice), delete_account(bob))
+        assert [r.status_code for r in results] == [204, 204], [r.text for r in results]
+        alice, bob = await people(make_client, "alice", "bob")
+        await befriend(alice, bob)
+        await dm(alice, bob, "again")
