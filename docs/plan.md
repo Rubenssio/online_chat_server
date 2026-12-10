@@ -5,7 +5,7 @@ Requirement IDs refer to `docs/requirements.md`.
 
 ## Core (v1.0.0 = everything in sections 1-5 and 7)
 
-- [ ] M00 Foundation (tag v0.1.0). Backend and frontend skeletons, Docker Compose (db, backend, web/nginx,
+- [ ] M00 Foundation (tag v0.1.0). First action: create the branch, push one small commit and open a draft PR, to prove pushing works. Backend and frontend skeletons, Docker Compose (db, backend, web/nginx,
   mailpit), health endpoint shown in the UI, ruff/pyright/pytest/Vitest/pre-commit, GitHub Actions CI,
   README, `docs/architecture.md`, ADRs for the stack decisions in CLAUDE.md, area CLAUDE.md files,
   fill in a "Commands" section in the root CLAUDE.md. Create `.gitignore` entries as needed.
