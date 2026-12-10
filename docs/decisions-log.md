@@ -254,3 +254,4 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   an unrelated `findBy` time out; it now fakes the size.
 - [routine] Review of PR #14: round 1 MERGE with 7 non-blocking findings; fixed 2 (no cleanup after the
   commit, sweep only our own file names). Round 2 MERGE. The rest are in `docs/followups.md`.
+- [routine] Released v0.7.0: PR #15 dev -> main, tag on the merge commit 9333495.
