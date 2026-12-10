@@ -167,7 +167,12 @@ Every room has exactly one owner, who is always a member and always an admin (2.
 1. Room exists and is visible to the caller, else `404 room_not_found`. A public room is visible to every
    signed-in user. A private room is visible only to its members; to anyone else it does not exist (404),
    except to a user with a pending invitation, who may `join` it.
-2. Caller's role is sufficient, else `403 not_a_member`, `403 not_admin` or `403 not_owner`.
+2. Caller's role is sufficient, else `403 not_a_member` (caller is not a member at all), `403 not_admin`
+   or `403 not_owner` (member without the needed role).
+3. Route-specific checks, in the order listed under each route.
+
+A user with a pending invitation still gets `404` from `GET /api/rooms/{id}`; the invitation itself shows
+the room's name and description. Lengths count characters, not bytes. Name order is case-insensitive.
 
 | Action | Who |
 |---|---|
@@ -203,7 +208,7 @@ case-insensitively.
 
 ### `PATCH /api/rooms/{id}` (owner)
 Body: any of `{"name", "description", "visibility"}`. `200` with `Room`. Errors: `409 room_name_taken`,
-`403 not_owner`, `422`. Making a room private keeps its members; making it public keeps pending invitations
+`403 not_owner`, `422`. Changing only the case of the room's own name is allowed. Making a room private keeps its members; making it public keeps pending invitations
 (they work like a join).
 
 ### `DELETE /api/rooms/{id}` (owner)
@@ -221,9 +226,9 @@ user cannot hold an invitation. Joining a room one is already a member of is a n
 `200` with `[Member]`: owner first, then admins, then members, each group by username case-insensitively.
 
 ### `DELETE /api/rooms/{id}/members/{user_id}` (admin; owner for an admin target)
-`204`. Removes the member and bans them (`banned_by` = caller). Errors: `404 member_not_found`,
-`403 cannot_target_owner`, `403 not_owner` (caller is an admin, target is an admin), `409 cannot_target_self`
-(use leave).
+`204`. Removes the member and bans them (`banned_by` = caller). Errors, in this order:
+`409 cannot_target_self` (use leave), `403 cannot_target_owner`, `404 member_not_found`, `403 not_owner`
+(caller is an admin, target is an admin).
 
 ### `GET /api/rooms/{id}/bans` (admin)
 `200` with `[Ban]`, newest first.
@@ -231,7 +236,7 @@ user cannot hold an invitation. Joining a room one is already a member of is a n
 ### `POST /api/rooms/{id}/bans` (admin; owner for an admin target)
 Body `{"user_id": int}`. `204`. Bans any existing user, member or not; a member is removed from the room;
 a pending invitation is deleted. Banning a banned user is a no-op `204` (the original `banned_by` stays).
-Errors: `404 user_not_found`, `403 cannot_target_owner`, `403 not_owner`, `409 cannot_target_self`.
+Errors, in this order: `409 cannot_target_self`, `403 cannot_target_owner`, `404 user_not_found`, `403 not_owner`.
 
 ### `DELETE /api/rooms/{id}/bans/{user_id}` (admin)
 `204`. Unbans; the user may join again (public) or be invited again (private). They are not re-added.
