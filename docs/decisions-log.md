@@ -252,3 +252,5 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Test-writer edited M04/M05 tests to the new `Message` shape; two of its M06 tests befriended a
   pair twice (409) and were fixed. A UI test that allocated 3 MB slowed the parallel Vitest run enough to make
   an unrelated `findBy` time out; it now fakes the size.
+- [routine] Review of PR #14: round 1 MERGE with 7 non-blocking findings; fixed 2 (no cleanup after the
+  commit, sweep only our own file names). Round 2 MERGE. The rest are in `docs/followups.md`.

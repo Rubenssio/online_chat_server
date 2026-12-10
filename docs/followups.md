@@ -54,3 +54,5 @@ Format: `- [Mxx] finding (source: PR #n)`.
 - [M09] Downloads through nginx carry two CSP headers (nginx's and the backend's stricter one); browsers
   enforce both. Note it in frontend/CLAUDE.md or hide the backend's in the `/api/` location (source: PR #14).
 - [M09] Pasting several files attaches only the first, silently; say so in the UI (source: PR #14).
+- [M10] An upload cancelled during the commit itself can leave a committed message whose file was just
+  removed by the cleanup (tiny window) (source: PR #14 round 2).
