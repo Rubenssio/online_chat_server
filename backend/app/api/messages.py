@@ -219,11 +219,14 @@ async def check_reply(db: AsyncSession, chat: ColumnElement[bool], reply_to_id: 
         raise _error(status.HTTP_404_NOT_FOUND, "reply_not_found")
 
 
-async def insert_message(
-    db: AsyncSession, message: Message, attachment: Attachment | None = None
-) -> MessageOut:
+async def insert_message(db: AsyncSession, message: Message) -> MessageOut:
+    await commit_message(db, message)
+    return await message_out(db, message.id)
+
+
+async def commit_message(db: AsyncSession, message: Message, attachment: Attachment | None = None) -> int:
     """Add (with its attachment) and commit; a reply target deleted in between (foreign key) is reported as
-    reply_not_found."""
+    reply_not_found. Returns the new message id."""
     db.add(message)
     try:
         if attachment is not None:
@@ -234,7 +237,7 @@ async def insert_message(
     except IntegrityError:
         await db.rollback()
         raise _error(status.HTTP_404_NOT_FOUND, "reply_not_found") from None
-    return await message_out(db, message.id)
+    return message.id
 
 
 async def apply_edit(db: AsyncSession, message: Message, text: str) -> MessageOut:
@@ -322,14 +325,16 @@ async def send_attachment(
         # Again under the shared room lock: a ban committed meanwhile wins (3.6).
         require_role(await load_room(db, room_id, me, shared_lock=True), "member")
         await check_reply(db, Message.room_id == room_id, reply_to_id)
-        out = await insert_message(
+        message_id = await commit_message(
             db,
             Message(room_id=room_id, author_id=me, text=text, reply_to_id=reply_to_id),
             new_attachment(stored, clean_filename(file.filename), comment),
         )
     except BaseException:
+        # Only before the commit: afterwards the file belongs to a stored message.
         files.discard(stored.key)
         raise
+    out = await message_out(db, message_id)
     await _notify_members(db, hub, room_id, message_frame("message_created", out))
     return out
 

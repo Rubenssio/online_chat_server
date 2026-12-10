@@ -121,12 +121,16 @@ class FileStore:
             await run_in_threadpool(self._delete, keys)
 
     def sweep_orphans(self, known: set[str]) -> int:
-        """Delete stored files that no attachment row refers to. Run only when no upload is in flight."""
+        """Delete stored files that no attachment row refers to. Run only when no upload is in flight.
+
+        Only names this store creates (32 hex characters) are touched; anything else in the directory stays.
+        """
         if not self.root.is_dir():
             return 0
         removed = 0
         for entry in self.root.iterdir():
-            if entry.is_file() and entry.name not in known:
+            ours = len(entry.name) == 32 and set(entry.name) <= _KEY_CHARS
+            if ours and entry.is_file() and entry.name not in known:
                 entry.unlink(missing_ok=True)
                 removed += 1
         return removed

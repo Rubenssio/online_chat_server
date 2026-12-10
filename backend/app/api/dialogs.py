@@ -32,10 +32,12 @@ from app.api.messages import (
     MessagePage,
     apply_edit,
     check_reply,
+    commit_message,
     delete_message_row,
     get_message,
     insert_message,
     message_frame,
+    message_out,
     page_of,
 )
 from app.api.rooms import Db, Hub, Id, UserRef
@@ -229,14 +231,16 @@ async def send_dialog_attachment(
         await _writable(db, me, peer.id)
         dialog_id = await _get_or_create_dialog(db, me, peer.id)
         await check_reply(db, Message.dialog_id == dialog_id, reply_to_id)
-        out = await insert_message(
+        message_id = await commit_message(
             db,
             Message(dialog_id=dialog_id, author_id=me, text=text, reply_to_id=reply_to_id),
             new_attachment(stored, clean_filename(file.filename), comment),
         )
     except BaseException:
+        # Only before the commit: afterwards the file belongs to a stored message.
         files.discard(stored.key)
         raise
+    out = await message_out(db, message_id)
     _notify(hub, me, peer.id, message_frame("message_created", out))
     return out
 

@@ -90,8 +90,9 @@ def test_sweep_removes_only_unknown_files(tmp_path: Path) -> None:
     store = FileStore(str(tmp_path))
     (tmp_path / ("a" * 32)).write_bytes(b"kept")
     (tmp_path / ("b" * 32)).write_bytes(b"orphan")
+    (tmp_path / "README").write_bytes(b"not ours")
     assert store.sweep_orphans({"a" * 32}) == 1
-    assert {p.name for p in tmp_path.iterdir()} == {"a" * 32}
+    assert {p.name for p in tmp_path.iterdir()} == {"a" * 32, "README"}
     assert FileStore(str(tmp_path / "missing")).sweep_orphans(set()) == 0
 
 
