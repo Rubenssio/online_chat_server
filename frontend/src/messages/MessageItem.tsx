@@ -3,7 +3,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Box, Button, IconButton, Menu, MenuItem, TextField, Typography } from "@mui/material";
 
 import { errorMessage } from "../api/client";
-import { MAX_MESSAGE_BYTES, messageBytes, type Message } from "../api/messages";
+import { MAX_MESSAGE_BYTES, attachmentUrl, formatSize, messageBytes, type Attachment, type Message } from "../api/messages";
 import { formatTime } from "./format";
 
 const DELETED_USER = "deleted user";
@@ -85,11 +85,17 @@ export function MessageItem({ message, meId, canModerate, readOnly = false, edit
               overflow: "hidden",
             }}
           >
-            {message.reply_to.text}
+            {message.reply_to.text || (message.reply_to.attachment_name ? `📎 ${message.reply_to.attachment_name}` : "")}
           </Box>
         )}
         {editing ? (
           <EditForm message={message} onCancel={onEndEdit} onSave={onSaveEdit} />
+        ) : message.text === "" && message.attachment ? (
+          message.edited_at && (
+            <Typography variant="caption" sx={{ color: "text.disabled" }}>
+              (edited)
+            </Typography>
+          )
         ) : (
           <Typography component="div" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             {message.text}
@@ -105,6 +111,7 @@ export function MessageItem({ message, meId, canModerate, readOnly = false, edit
             )}
           </Typography>
         )}
+        {message.attachment && <AttachmentView attachment={message.attachment} />}
       </Box>
       {!readOnly && (
       <IconButton
@@ -123,6 +130,43 @@ export function MessageItem({ message, meId, canModerate, readOnly = false, edit
         {mine && <MenuItem onClick={() => choose(() => onStartEdit(message))}>Edit</MenuItem>}
         {(mine || canModerate) && <MenuItem onClick={() => choose(() => onDelete(message))}>Delete</MenuItem>}
       </Menu>
+    </Box>
+  );
+}
+
+/** A file or image of a message (2.6.1, 2.6.3), as in the wireframe: name, size and comment in a box. */
+function AttachmentView({ attachment }: { attachment: Attachment }) {
+  const url = attachmentUrl(attachment);
+  return (
+    <Box
+      component="figure"
+      sx={{ m: 0, mt: 0.5, p: 1, border: 1, borderColor: "divider", borderRadius: 1, display: "inline-block", maxWidth: "100%" }}
+    >
+      {attachment.is_image && (
+        <Box component="a" href={url} target="_blank" rel="noopener" sx={{ display: "block", mb: 0.5 }}>
+          <Box
+            component="img"
+            src={url}
+            alt={attachment.comment || attachment.filename}
+            loading="lazy"
+            sx={{ display: "block", maxWidth: "min(320px, 100%)", maxHeight: 240, objectFit: "contain" }}
+          />
+        </Box>
+      )}
+      <Typography component="figcaption" variant="body2" sx={{ overflowWrap: "anywhere" }}>
+        <Box component="a" href={url} download={attachment.filename} sx={{ fontWeight: 600 }}>
+          {attachment.is_image ? "" : "📎 "}
+          {attachment.filename}
+        </Box>
+        <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>
+          ({formatSize(attachment.size)})
+        </Box>
+        {attachment.comment && (
+          <Box component="span" sx={{ display: "block", color: "text.secondary", whiteSpace: "pre-wrap" }}>
+            comment: {attachment.comment}
+          </Box>
+        )}
+      </Typography>
     </Box>
   );
 }

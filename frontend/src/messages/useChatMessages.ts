@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../api/client";
-import { messagesApi, type ChatTarget, type Message } from "../api/messages";
+import { messagesApi, type ChatTarget, type Message, type Outgoing } from "../api/messages";
 import type { ServerFrame } from "../realtime/protocol";
 import { useRealtime } from "../realtime/RealtimeContext";
 
@@ -23,7 +23,9 @@ function replaceLoaded(current: Message[], message: Message): Message[] {
 function updateQuotes(messages: Message[], id: number, replacement: Message | null): Message[] {
   return messages.map((m) => {
     if (m.reply_to?.id !== id) return m;
-    const reply_to = replacement ? { id, author: replacement.author, text: replacement.text } : null;
+    const reply_to = replacement
+      ? { id, author: replacement.author, text: replacement.text, attachment_name: replacement.attachment?.filename ?? null }
+      : null;
     return { ...m, reply_to };
   });
 }
@@ -50,7 +52,7 @@ export type ChatMessages = {
   loadingOlder: boolean;
   error: string | null;
   loadOlder: () => Promise<void>;
-  send: (text: string, replyToId: number | null) => Promise<Message>;
+  send: (text: string, replyToId: number | null, outgoing?: Outgoing) => Promise<Message>;
   edit: (id: number, text: string) => Promise<void>;
   remove: (id: number) => Promise<void>;
 };
@@ -147,8 +149,10 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   }, [target, loadNewest, subscribe]);
 
   const send = useCallback(
-    async (text: string, replyToId: number | null) => {
-      const message = await messagesApi.send(target, text, replyToId);
+    async (text: string, replyToId: number | null, outgoing?: Outgoing) => {
+      const message = outgoing
+        ? await messagesApi.sendWithFile(target, text, replyToId, outgoing)
+        : await messagesApi.send(target, text, replyToId);
       setMessages((current) => mergeMessages(current, [message]));
       return message;
     },
