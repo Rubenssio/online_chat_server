@@ -255,3 +255,25 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Review of PR #14: round 1 MERGE with 7 non-blocking findings; fixed 2 (no cleanup after the
   commit, sweep only our own file names). Round 2 MERGE. The rest are in `docs/followups.md`.
 - [routine] Released v0.7.0: PR #15 dev -> main, tag on the merge commit 9333495.
+
+## 2026-12-11 M07 unread indicators
+- [would-have-asked] Data model: read markers as columns (`room_members.last_read_id`, two marker columns on
+  `dialogs`), not a separate `read_markers` table. A room marker then disappears with the membership for free,
+  and a dialog row already exists per pair. Option rejected: one generic table keyed by user and chat (needs its
+  own cleanup on leave/ban and a check constraint like `messages`).
+- [would-have-asked] Reading of 2.7.1: "unread" = messages by others above the marker. Joining a room starts
+  the marker at the newest message (old history is not "unread"); dialog markers start at 0, so everything the
+  peer sent is unread until opened. Existing data at upgrade is treated as read (migration data step).
+- [would-have-asked] "Cleared when the user opens the chat" = the chat view is on screen in a *visible* tab;
+  a hidden tab counts like a closed one and marks read when shown. Option rejected: mark read on mount only
+  (a background tab would silently swallow new messages).
+- [would-have-asked] API: `GET /api/unread` (only nonzero chats), `POST .../read {message_id}` per room or
+  dialog, and an `unread` WebSocket frame to all of the user's sockets. Counts capped at 100 ("99+" in the UI) so
+  a never-opened 10,000-message room stays cheap. Option rejected: an `unread` field on `Room` and `Dialog`
+  (changes shared objects; the catalog would need a second query shape).
+- [routine] Clients count `message_created` frames locally and refetch only on `ready` and on deletes in a chat
+  with a count; no extra server frame per message.
+- [routine] M05 follow-up done: the sidebar dialog list updates `last_message_id` and its order from frames.
+- [routine] Test-writer wrote 67 backend tests from the contract while the backend was built; all passed on the
+  first run. Its notes on contract gaps (frame on every 200, user-wide frame, empty-chat clamp) went into
+  `docs/api.md`.
