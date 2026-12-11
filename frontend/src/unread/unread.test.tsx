@@ -144,19 +144,20 @@ describe("indicators (2.7.1, 4.4, 2.5.6)", () => {
   });
 
   it("refetches counts after a message is deleted in a chat with unread messages", async () => {
-    let served = 0;
+    // The server's answer depends on whether the message is gone, not on the call number: other refetches
+    // (for example on `ready`) may land at any time and must not use up the "after delete" answer.
+    let deleted = false;
     const fetchMock = api({
-      unread: () => {
-        served += 1;
-        return { status: 200, body: { rooms: served === 1 ? [{ room_id: 10, count: 2 }] : [{ room_id: 10, count: 1 }], dialogs: [] } };
-      },
+      unread: () => ({ status: 200, body: { rooms: [{ room_id: 10, count: deleted ? 1 : 2 }], dialogs: [] } }),
     });
     renderApp("/");
     const socket = await socketReady();
     await waitFor(() => expect(roomLink()).toHaveAccessibleName("# engineering 2 unread"));
+    const before = calls(fetchMock, "GET /api/unread");
+    deleted = true;
     act(() => socket.serverSend({ type: "message_deleted", room_id: 10, peer_id: null, message_id: 5 }));
     await waitFor(() => expect(roomLink()).toHaveAccessibleName("# engineering 1 unread"));
-    expect(calls(fetchMock, "GET /api/unread")).toBe(2);
+    expect(calls(fetchMock, "GET /api/unread")).toBeGreaterThan(before);
   });
 
   it("drops the room's count when the user loses the room", async () => {
