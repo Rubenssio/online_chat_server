@@ -34,6 +34,8 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["MAIL_BACKEND"] = "memory"
 # Uploaded files go to a throwaway directory, never to a real volume.
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="chat-uploads-")
+# No XMPP server in tests: best-effort calls to it fail fast on a closed port.
+os.environ["XMPP_ADMIN_URL"] = "http://127.0.0.1:9"
 
 from email.message import EmailMessage  # noqa: E402
 

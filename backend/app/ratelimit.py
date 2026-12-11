@@ -29,6 +29,14 @@ class RateLimiter:
             return start + window_seconds - now
         return None
 
+    def blocked(self, key: str, limit: int, window_seconds: float) -> float | None:
+        """Like `hit`, but does not count: seconds to wait if `key` is already over the limit, else None."""
+        now = self.clock()
+        start, count, _ = self._windows.get(key, (now, 0, window_seconds))
+        if now - start >= window_seconds or count < limit:
+            return None
+        return start + window_seconds - now
+
     def _prune(self, now: float) -> None:
         stale = [k for k, (start, _, window) in self._windows.items() if now - start >= window]
         for k in stale:
@@ -68,6 +76,11 @@ class Limit:
 
 # Per account and per user (docs/api.md, M10). Generous for people, a brake for scripts.
 LOGIN_PER_EMAIL = Limit("login_email", 20, 15 * 60)
+# Jabber sign-in checks from Prosody, per lowercased username (S01).
+XMPP_LOGIN = Limit("xmpp_login", 20, 15 * 60)
+# Failed Jabber sign-ins per client IP. Only failures count: many users behind one address (or the federation
+# load check) sign in fine, while guessing across usernames from one host is slowed down.
+XMPP_FAILURES_PER_IP = Limit("xmpp_fail_ip", 20, 5 * 60)
 # Messages and attachments, rooms and dialogs together.
 SEND = Limit("send", 120, 60)
 CREATE_ROOM = Limit("create_room", 10, 60)
@@ -80,6 +93,18 @@ def get_limiter(request: Request) -> RateLimiter:
 
 
 Limiter = Annotated[RateLimiter, Depends(get_limiter)]
+
+
+def refuse_if_blocked(limiter: RateLimiter, rule: Limit, key: str | int) -> None:
+    """Raise 429 when `key` is already over `rule`, without counting this request (see `count`)."""
+    wait = limiter.blocked(f"{rule.name}:{key}", rule.limit, rule.window_seconds)
+    if wait is not None:
+        raise _refused(wait)
+
+
+def count(limiter: RateLimiter, rule: Limit, key: str | int) -> None:
+    """Count one event (for example a failure) for `key` under `rule`, without refusing anything."""
+    limiter.hit(f"{rule.name}:{key}", rule.limit, rule.window_seconds)
 
 
 def enforce(limiter: RateLimiter, rule: Limit, key: str | int) -> None:

@@ -44,6 +44,21 @@ class Settings(BaseSettings):
     # A tab with no user activity for this long is idle; a user whose tabs are all idle is AFK (2.2.2).
     presence_afk_seconds: float = 60
 
+    # Jabber / XMPP (ADR 0006). Prosody signs users in through /internal/xmpp with this shared secret and
+    # serves the admin status on its internal HTTP port.
+    xmpp_domain: str = "chat-a.test"
+    # Dev default; a hosted deployment sets its own. Only containers on the compose network can use it.
+    xmpp_internal_secret: str = "dev-xmpp-secret"  # noqa: S105
+    xmpp_admin_url: str = "http://xmpp:5280"
+    # Shown to users as "where to point your Jabber client".
+    xmpp_client_host: str = "localhost"
+    xmpp_client_port: int = 5222
+    # Usernames (comma separated, case-insensitive) that may open the admin screens.
+    site_admins: str = "admin"
+
+    def site_admin_names(self) -> frozenset[str]:
+        return frozenset(name.strip().lower() for name in self.site_admins.split(",") if name.strip())
+
 
 @lru_cache
 def get_settings() -> Settings:

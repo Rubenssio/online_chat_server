@@ -19,6 +19,7 @@ from app.api import (
     sessions,
     unread,
     ws,
+    xmpp,
 )
 from app.config import get_settings
 from app.db import get_sessionmaker
@@ -28,6 +29,7 @@ from app.models import Attachment
 from app.ratelimit import RateLimiter
 from app.realtime import Realtime
 from app.security import SecurityHeadersMiddleware
+from app.xmpp import XmppAdmin
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +61,7 @@ def create_app() -> FastAPI:
     app.state.mailer = make_mailer(settings)
     app.state.realtime = Realtime(afk_seconds=settings.presence_afk_seconds)
     app.state.files = FileStore(settings.upload_dir)
+    app.state.xmpp_admin = XmppAdmin(settings.xmpp_admin_url, settings.xmpp_internal_secret)
     app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
@@ -70,6 +73,9 @@ def create_app() -> FastAPI:
     app.include_router(dialogs.router, prefix="/api")
     app.include_router(attachments.router, prefix="/api")
     app.include_router(unread.router, prefix="/api")
+    app.include_router(xmpp.router, prefix="/api")
+    # Not under /api: nginx does not proxy it; only Prosody on the compose network calls it.
+    app.include_router(xmpp.internal)
     app.include_router(ws.router)
     return app
 

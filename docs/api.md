@@ -655,3 +655,59 @@ set again.
 The generated OpenAPI pages (`/api/docs`, `/api/openapi.json`) are off by default (`404`). Set `API_DOCS=true`
 to turn them on in development. `docs/api.md` is the contract either way.
 
+
+## S01 Jabber (XMPP), stretch, branch `next`
+
+XMPP clients connect to Prosody (ADR 0006), not to these endpoints. The backend serves Prosody's sign-in
+checks on an internal path and the admin screens on `/api`.
+
+### Internal endpoints (Prosody only)
+Under `/internal/xmpp`, **not** under `/api`: nginx does not proxy them, so they are reachable only on the
+compose network. Every request must carry `X-Internal-Secret: <XMPP_INTERNAL_SECRET>` (compared in
+constant time); otherwise `403 {"detail": "forbidden"}`, checked before anything else. No CSRF header and
+no cookie.
+
+- `POST /internal/xmpp/auth` body `{"username": str, "password": str, "ip": str | null}`. The username is
+  the XMPP local part (Prosody lowercases it); it is matched case-insensitively against chat usernames.
+  `ip` is the Jabber client's address (at most 64 characters; Prosody always sends it).
+  `200 {"user_id": int}` when the password is right; Prosody keeps the id per username and deletes the
+  stored Jabber data of a name whose id changed (a deleted account's name registered again).
+  `401 invalid_credentials` for an unknown user or a wrong password (same answer, same timing).
+  Limits, `429 rate_limited` beyond: 20 attempts per 15 minutes per lowercased username (every attempt
+  counts; its own counter, separate from the web sign-in's); and per `ip`, 20 *failed* attempts per
+  5 minutes block that address (successful sign-ins do not count, so many users behind one address are
+  fine). `422` when a field is missing, not a string, or too long (128; `ip` 64).
+- `POST /internal/xmpp/user-exists` body `{"username": str}`. `200 {}` when a chat user with that
+  username (case-insensitive) exists, else `404 user_not_found`.
+
+The backend also calls Prosody (`POST :5280/chat_admin/end-user {"username", "purge"}`, same secret, best
+effort, after the commit): on account deletion it closes the user's Jabber sessions and deletes their Jabber
+data; after a password reset, which signs out every browser, it closes the Jabber sessions too. A password
+change keeps other sessions (as in M01), Jabber ones included.
+
+### `GET /api/xmpp` (auth)
+How to connect with a Jabber client:
+`{"domain": str, "jid": str, "client_host": str, "client_port": int, "is_admin": bool}`. `jid` is the
+lowercased username, `@`, domain. `is_admin` is true when the user is a site admin.
+
+Site admins are the usernames listed in the setting `SITE_ADMINS` (comma separated, case-insensitive;
+dev default `admin`). The chat has no other site-wide role; room roles are unrelated.
+
+### `GET /api/admin/xmpp/status` (auth, site admin)
+`403 not_admin` for other users. `503 xmpp_unavailable` when the XMPP server cannot be reached or answers
+with an error. `200`:
+```json
+{
+  "domain": "chat-a.test", "started_at": "ISO", "now": "ISO",
+  "clients": [{"jid": "alice@chat-a.test/phone", "ip": "172.18.0.1" | null, "secure": true,
+               "connected_at": "ISO" | null, "idle": false}],
+  "servers": [{"direction": "in" | "out", "remote": "chat-b.test", "secure": true,
+               "authenticated": true, "connected_at": "ISO" | null}],
+  "traffic": [{"remote": "chat-b.test", "stanzas_in": 0, "stanzas_out": 0, "messages_in": 0,
+               "messages_out": 0, "bytes_in": 0, "bytes_out": 0, "connections_in": 0,
+               "connections_out": 0, "last_activity": "ISO" | null}]
+}
+```
+`clients`: one row per connected client resource. `servers`: server-to-server connections. `traffic`:
+counters per remote domain since the XMPP server started. The backend fetches it from Prosody
+(`app.state.xmpp_admin.status()`, which returns the dict or raises `app.xmpp.XmppUnavailable`).

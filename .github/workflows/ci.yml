@@ -72,6 +72,8 @@ jobs:
       - run: docker compose up -d --build --wait
       - run: curl -fsS http://localhost:3080/api/health
       - run: curl -fsS http://localhost:3080/ | grep -q '<div id="root">'
+      # Jabber (S01): sign-in with chat accounts and federation between the two XMPP servers.
+      - run: docker compose --profile test run --rm --build backend-test python -m loadtest.xmpp_check --clients 10 --messages 3
       - if: failure()
         run: docker compose logs
       - if: always()

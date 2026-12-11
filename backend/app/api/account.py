@@ -54,6 +54,7 @@ async def delete_account(
     body: AccountDeleteIn, auth: Auth, request: Request, response: Response, db: Db, hub: Hub, files: Files
 ) -> None:
     me = auth.user.id
+    username = auth.user.username  # read now: the row is gone (and expired) after the commit
     # Before any lock: hashing is slow on purpose.
     if not await verify_password(auth.user.password_hash, body.password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_password")
@@ -107,6 +108,8 @@ async def delete_account(
     await db.commit()
 
     clear_cookie(response)
+    # The Jabber account goes too: its sessions and stored data (S01).
+    request.app.state.xmpp_admin.end_user(username, purge=True)
     # A crash before this leaves orphans that the startup sweep removes.
     await files.delete(keys)
     # Closes every socket (4401); presence then shows the user offline to everyone.

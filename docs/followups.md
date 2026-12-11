@@ -40,3 +40,10 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [post-1.0] Vitest: one run in nine failed one test right after a checkout (not reproduced, test unknown); likely a
   first lazy-page import slower than the 3 s `findBy*` wait. Watch CI; preload pages in `setup.ts` if it recurs
   (source: PR #20 round 2).
+- [S01] Web user bans and the friends-only rule (2.3.5, 2.3.6) do not govern XMPP between two chat accounts: a
+  banned user can still message over Jabber. Cheap partial fix: a Prosody hook on messages and subscription
+  requests between two local users that asks the backend about a ban (source: PR #25 review).
+- [S01] No test of offline delivery between A and B (message to an offline Jabber user, delivered on next
+  sign-in) (source: PR #25 review).
+- [S01] Jabber conversations are not bridged into web dialogs and rooms; web friendships and user bans do not
+  govern XMPP (source: ADR 0006).
