@@ -49,9 +49,9 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="Online Chat Server",
-        docs_url="/api/docs",
+        docs_url="/api/docs" if settings.api_docs else None,
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url="/api/openapi.json" if settings.api_docs else None,
         lifespan=_lifespan,
     )
     # In-memory, per process (ADR 0004). A fresh app gets fresh state, which keeps tests independent.

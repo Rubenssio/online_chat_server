@@ -25,7 +25,7 @@ All routes are under `/api`. Bodies are JSON. Milestones append sections here.
   | `POST /api/auth/password/change` | 10 per 60 s |
   | `POST /api/auth/account/delete` | 10 per 60 s |
 
-  Every request counts, successful or not.
+  Every request counts, successful or not. More limits, per account and per user, are in section M10.
 
 ## M01 Accounts and sessions
 
@@ -57,7 +57,8 @@ Each login creates a new, separate session.
 
 ### `POST /api/auth/password/change` *auth*
 Body `{"current_password", "new_password"}`. `204`. Errors: `400 invalid_current_password`, `422`.
-The old password stops working, the new one works. All sessions stay valid.
+The old password stops working, the new one works. All sessions stay valid. Unused reset tokens of the
+user stop working (M10).
 
 ### `POST /api/auth/password/forgot`
 Body `{"email"}`. Always `202 {"dev_mailbox_url": str | null}`, whether or not the email is registered
@@ -107,6 +108,7 @@ objects with a `"type"` field. Unknown fields are ignored.
 |---|---|
 | `4401` | Not authenticated, or the session ended: signed out, revoked on the sessions screen, or all sessions ended by a password reset. The client should treat the user as signed out and not reconnect. |
 | `4403` | `Origin` not allowed. |
+| `4429` | Too many open sockets for this user (M10). The client retries with backoff. |
 | `1009` | A frame larger than 64 KiB. |
 
 When a session ends (`POST /api/auth/logout`, `DELETE /api/sessions/{id}`, `POST /api/auth/password/reset`,
@@ -619,3 +621,37 @@ Effects, all in one transaction:
   stored file behind.
 - `POST /api/rooms/{id}/invitations` and a user ban between the inviter and the invitee are serialized: once a
   ban by the invitee has committed, no invitation from the banned user to them can commit (`403 blocked`).
+
+## M10 Hardening
+
+### Rate limits per account and per user
+Same `429 {"detail": "rate_limited"}` with `Retry-After` as the per-IP limits. Each limit has its own counter;
+every request counts, successful or not, including ones that then fail a business rule (`403`, `404`, `409`).
+Checked after session authentication and validation (so a `401 not_authenticated` or a `422` does not count,
+and a request refused by the limit changes nothing). For sign in, a wrong password (`401 invalid_credentials`)
+does count: that is what the per-email limit is for.
+
+| What | Key | Limit |
+|---|---|---|
+| `POST /api/auth/login` | the email in the body (lowercased) | 20 per 15 min, on top of the per-IP limit |
+| Sending a message or an attachment, rooms and dialogs together (`POST /api/rooms/{id}/messages`, `POST /api/rooms/{id}/attachments`, `POST /api/dialogs/{user_id}/messages`, `POST /api/dialogs/{user_id}/attachments`) | the user | 120 per 60 s |
+| `POST /api/rooms` | the user | 10 per 60 s |
+| `POST /api/friend-requests` | the user | 30 per 60 s |
+| `POST /api/rooms/{id}/invitations` | the user | 30 per 60 s |
+
+### Password reset tokens
+A successful `POST /api/auth/password/reset` or `POST /api/auth/password/change` makes every other reset token of
+that user unusable (`400 invalid_or_expired_token`): an older reset mail cannot be used after the password was
+set again.
+
+### WebSocket
+- At most 50 open sockets per user. A handshake beyond that is accepted and closed at once with `4429` (too many
+  sockets); the sockets already open are not affected. The client retries with its usual backoff.
+- An open socket whose session ends by expiry (30 days without use, see "Session lifetime") or is deleted in
+  any other way is closed with `4401`. The server re-checks the session of every open socket every 5 minutes, so
+  this happens within 5 minutes; sign-out, revocation, password reset and account deletion still close at once.
+
+### API documentation
+The generated OpenAPI pages (`/api/docs`, `/api/openapi.json`) are off by default (`404`). Set `API_DOCS=true`
+to turn them on in development. `docs/api.md` is the contract either way.
+

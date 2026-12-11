@@ -41,9 +41,10 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M09 UI and accessibility pass (v0.10.0). Section 4 and Appendix A wireframes. Layout, accordion
   sidebar, a11y audit, Playwright end-to-end suite with screenshots reviewed.
   Done 2026-12-11: PR #20; 914 backend + 114 UI tests, axe-core clean on 16 screens, e2e suite `run-all.sh` (9 scenarios).
-- [ ] M10 Hardening and release (v1.0.0). Security review, load check (300 WebSocket clients, a room with
+- [x] M10 Hardening and release (v1.0.0). Security review, load check (300 WebSocket clients, a room with
   10,000 messages, 1000 members), traceability audit of every requirement ID, final README, verify a clean
   clone runs with `docker compose up`, tag v1.0.0 on `main`.
+  Done 2026-12-11: PR #22; 951 backend + 114 UI tests, load check PASS (`docs/load-check.md`), clean clone runs.
 
 ## Stretch (branch `next`, never merged to `main` or `dev`)
 

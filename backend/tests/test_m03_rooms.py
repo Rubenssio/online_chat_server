@@ -428,8 +428,10 @@ async def test_2_4_3_catalog_limit_offset_total(make_client: ClientFactory) -> N
 async def test_2_4_3_catalog_default_limit_is_50(make_client: ClientFactory) -> None:
     """Contract: limit defaults to 50 and may be at most 100."""
     alice = await person(make_client, "alice")
+    # Room creation is limited to 10 per minute per user (M10), so six owners share the 51 rooms.
+    owners = [alice] + [await person(make_client, f"owner{i}") for i in range(5)]
     for n in range(51):
-        await create_room(alice, f"room-{n:03d}")
+        await create_room(owners[n // 10], f"room-{n:03d}")
     page = await catalog(alice)
     assert len(page["items"]) == 50
     assert page["total"] == 51

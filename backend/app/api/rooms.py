@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app import ratelimit
 from app.api.users import hold_users, lock_pair
 from app.auth import Auth
 from app.db import get_session
@@ -219,17 +220,29 @@ async def load_room(
     message writes: they run in parallel with each other but wait for, and block, membership changes, so
     nobody posts in a room after their ban has committed.
     """
-    stmt = select(Room).where(Room.id == room_id)
-    if lock:
-        stmt = stmt.with_for_update()
-    elif shared_lock:
-        stmt = stmt.with_for_update(read=True)
-    room = await db.scalar(stmt)
-    if room is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
-    member = await db.scalar(
-        select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == me)
-    )
+    if lock or shared_lock:
+        stmt = select(Room).where(Room.id == room_id).with_for_update(read=shared_lock and not lock)
+        room = await db.scalar(stmt)
+        if room is None:
+            raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
+        # Safe as a second statement: membership changes and deletion need the room lock we now hold.
+        member = await db.scalar(
+            select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == me)
+        )
+    else:
+        # Unlocked: one statement, so both come from one snapshot. Two statements could see the room before
+        # a concurrent deletion commits and the (cascaded) membership after it: not_a_member instead of 404.
+        row = (
+            await db.execute(
+                select(Room, RoomMember)
+                .outerjoin(RoomMember, (RoomMember.room_id == Room.id) & (RoomMember.user_id == me))
+                .where(Room.id == room_id)
+            )
+        ).one_or_none()
+        if row is None:
+            raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
+        room = row[0]
+        member: RoomMember | None = row[1]
     if not room.is_public and member is None:
         invited = allow_invited and await _invitation_exists(db, room_id, me)
         if not invited:
@@ -281,8 +294,9 @@ def notify_invitations_changed(hub: Realtime, user_ids: list[int]) -> None:
 
 
 @router.post("/rooms", status_code=status.HTTP_201_CREATED)
-async def create_room(body: RoomCreate, auth: Auth, db: Db) -> RoomOut:
+async def create_room(body: RoomCreate, auth: Auth, db: Db, limiter: ratelimit.Limiter) -> RoomOut:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.CREATE_ROOM, me)
     room = Room(
         name=body.name, description=body.description, is_public=body.visibility == "public", owner_id=me
     )
@@ -583,7 +597,10 @@ async def _set_admin(
 
 
 @router.post("/rooms/{room_id}/invitations", status_code=status.HTTP_204_NO_CONTENT)
-async def invite(room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: Hub) -> None:
+async def invite(
+    room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: Hub, limiter: ratelimit.Limiter
+) -> None:
+    ratelimit.enforce(limiter, ratelimit.INVITE, auth.user.id)
     access = await load_room(db, room_id, auth.user.id, lock=True)
     require_role(access, "member")
     if access.room.is_public:
