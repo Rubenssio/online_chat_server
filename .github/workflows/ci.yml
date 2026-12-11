@@ -76,6 +76,8 @@ jobs:
       - run: docker compose --profile test run --rm --build backend-test python -m loadtest.xmpp_check --clients 10 --messages 3
       # Web user bans apply over Jabber (S02a).
       - run: docker compose --profile test run --rm backend-test python -m loadtest.xmpp_ban_check
+      # Offline delivery across federation (S02g).
+      - run: docker compose --profile test run --rm backend-test python -m loadtest.xmpp_offline_check
       - if: failure()
         run: docker compose logs
       - if: always()

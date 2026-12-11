@@ -43,7 +43,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S01] (done in S02a: bans apply; friends-only deliberately not) Web user bans and the friends-only rule
   (2.3.5, 2.3.6) do not govern XMPP between two chat accounts: a banned user can still message over Jabber. Cheap partial fix: a Prosody hook on messages and subscription
   requests between two local users that asks the backend about a ban (source: PR #25 review).
-- [S01] No test of offline delivery between A and B (message to an offline Jabber user, delivered on next
+- [S01] (done in S02g: `loadtest/xmpp_offline_check.py`) No test of offline delivery between A and B (message to an offline Jabber user, delivered on next
   sign-in) (source: PR #25 review).
 - [S01] Jabber conversations are not bridged into web dialogs and rooms; web friendships and user bans do not
   govern XMPP (source: ADR 0006).
@@ -106,3 +106,8 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S02f] Height changes above the list without a message change (error alert after a failed older-page load) and
   a height-only window resize at the bottom are not corrected (pre-existing) (source: PR #32).
 - [S02f] No unit test of the image-resize path (jsdom has no `ResizeObserver`; would need a stub) (source: PR #32).
+- [S02g] Each offline check run signs in `xmpp_a_1` twice; the ban and federation checks use the same name. Several
+  local re-runs within 15 minutes can hit the per-name sign-in limit (20) and fail as "authentication failed".
+  CI is unaffected (source: PR #33).
+- [S02g] Server B keeps accounts left by interrupted federation check runs (`xmpp_b_<run>_N`); nothing removes old
+  ones by name pattern (source: PR #33).

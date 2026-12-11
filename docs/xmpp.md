@@ -59,6 +59,12 @@ chat users over Jabber, bans one pair through the web API and checks that contac
 contact requests are refused both ways, a third user is unaffected, and an unban lets messages through again.
 CI runs it after the federation check.
 
+## Offline delivery check
+With the stack up, `python -m loadtest.xmpp_offline_check` (same `docker compose ... run` as above) checks that a
+message sent across federation to a signed-out user is stored and delivered on the next sign-in, from A to B
+and from B to A (on A the backend answers that the chat account exists), and that a message to a name on A
+with no chat account is bounced to the sender. CI runs it after the ban check.
+
 ## Hosting
 - Set `XMPP_DOMAIN` to a real domain and `XMPP_BIND=0.0.0.0`, publish 5269 too for federation, mount a
   real certificate as `/var/lib/prosody/certs/<domain>.crt` and `.key` in the `xmpp-data` volume, and
