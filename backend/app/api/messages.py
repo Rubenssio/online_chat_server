@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app import ratelimit
 from app.api.attachments import (
     Comment,
     Files,
@@ -32,6 +33,7 @@ from app.api.attachments import (
 )
 from app.api.rooms import Db, Hub, Id, UserRef, load_room, member_ids, require_role
 from app.auth import Auth
+from app.db import constraint_name
 from app.files import FileStore, clean_filename
 from app.models import Attachment, Message, User
 from app.realtime import Frame, Realtime
@@ -246,13 +248,6 @@ async def commit_message(db: AsyncSession, message: Message, attachment: Attachm
     return message.id
 
 
-def constraint_name(exc: IntegrityError) -> str | None:
-    """The violated constraint, as reported by the driver (asyncpg keeps it on the original exception)."""
-    cause = exc.orig.__cause__ if exc.orig is not None else None
-    name = getattr(cause, "constraint_name", None)
-    return name if isinstance(name, str) else None
-
-
 async def apply_edit(db: AsyncSession, message: Message, text: str) -> MessageOut:
     message.text = text
     # The database clock, like `created_at`, so an edit can never look older than the message.
@@ -306,8 +301,11 @@ async def history(room_id: Id, auth: Auth, db: Db, before: Before = None, limit:
 
 
 @router.post("/rooms/{room_id}/messages", status_code=status.HTTP_201_CREATED)
-async def send_message(room_id: Id, body: MessageCreate, auth: Auth, db: Db, hub: Hub) -> MessageOut:
+async def send_message(
+    room_id: Id, body: MessageCreate, auth: Auth, db: Db, hub: Hub, limiter: ratelimit.Limiter
+) -> MessageOut:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.SEND, me)
     access = await load_room(db, room_id, me, shared_lock=True)
     require_role(access, "member")
     await check_reply(db, Message.room_id == room_id, body.reply_to_id)
@@ -326,11 +324,13 @@ async def send_attachment(
     db: Db,
     hub: Hub,
     files: Files,
+    limiter: ratelimit.Limiter,
     text: FormText = "",
     comment: Comment = "",
     reply_to_id: ReplyTo = None,
 ) -> MessageOut:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.SEND, me)
     # Unlocked first, so a non-member's upload is refused before it is written to disk.
     require_role(await load_room(db, room_id, me), "member")
     stored = await store_upload(files, file)

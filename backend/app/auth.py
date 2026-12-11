@@ -15,8 +15,9 @@ from typing import Annotated
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.config import Settings, get_settings
 from app.db import get_session
@@ -134,7 +135,18 @@ async def resolve_session(db: AsyncSession, token: str | None) -> tuple[CurrentA
         return None
     refreshed = now - session.last_seen_at >= LAST_SEEN_RESOLUTION
     if refreshed:
-        session.last_seen_at = now
+        # A statement, not an ORM flush: if the row was deleted meanwhile (sign-out in another tab), this
+        # finds nothing and the request is unauthenticated, instead of the flush raising StaleDataError.
+        still_there = await db.scalar(
+            update(UserSession)
+            .where(UserSession.id == session.id)
+            .values(last_seen_at=now)
+            .returning(UserSession.id)
+        )
+        if still_there is None:
+            await db.commit()
+            return None
+        set_committed_value(session, "last_seen_at", now)
     await db.commit()
     return CurrentAuth(user=user, session=session), refreshed
 

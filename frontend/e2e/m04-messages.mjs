@@ -117,8 +117,10 @@ try {
   await bob.getByRole("textbox", { name: "Message" }).fill("");
 
   // 2.5.6, 4.2: long history; infinite scroll loads older pages; no forced autoscroll when scrolled up.
+  // Two senders: sending is limited to 120 messages per minute per user (M10).
   for (let i = 1; i <= 130; i += 1) {
-    const response = await alice.request.post(`${WEB}/api/rooms/${roomId}/messages`, {
+    const sender = i % 2 ? alice : bob;
+    const response = await sender.request.post(`${WEB}/api/rooms/${roomId}/messages`, {
       headers: { "X-CSRF-Protection": "1" },
       data: { text: `history ${i}` },
     });
