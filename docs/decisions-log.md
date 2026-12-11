@@ -383,4 +383,8 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   fixed with a 320-character bound, plus per-key pruning windows and a random first re-check. Round 2 MERGE.
 - [routine] Clean clone check: `git clone` of `dev` into a temp directory, `docker compose up` under a separate
   project name with no `.env`: healthy, sign-in page shown, e2e m01 passes. Project removed afterwards.
+- [routine] CI `backend-test` failed twice after PR #22. Job logs are not reachable from the build sandbox, so CI
+  now also reports failed tests as annotations (PR #23). They showed a real race from M03: `load_room` read
+  the room and the membership in two statements, so without a lock a room deletion committing in between gave
+  `403 not_a_member` instead of `404 room_not_found`. The unlocked path now reads both in one statement.
 
