@@ -176,7 +176,7 @@ function MembersTab({ room, members, meId, act, ask }: TabProps) {
                     <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
                       {none && <span aria-label="No actions">–</span>}
                       {can.makeAdmin && (
-                        <Button size="small" onClick={() => void act(() => roomsApi.makeAdmin(room.id, member.id))} aria-label={`Make ${member.username} admin`}>
+                        <Button size="small" onClick={() => void act(() => roomsApi.makeAdmin(room.id, member.id))} aria-label={`Make admin (${member.username})`}>
                           Make admin
                         </Button>
                       )}
@@ -201,7 +201,7 @@ function MembersTab({ room, members, meId, act, ask }: TabProps) {
                         <Button
                           size="small"
                           color="error"
-                          aria-label={`Remove ${member.username} from room`}
+                          aria-label={`Remove from room (${member.username})`}
                           onClick={() =>
                             ask(
                               `Remove ${member.username}?`,
@@ -245,7 +245,9 @@ function AdminsTab({ room, members, meId, act }: TabProps) {
                 size="small"
                 sx={{ ml: 1 }}
                 onClick={() => void act(() => roomsApi.removeAdmin(room.id, admin.id))}
-                aria-label={`Remove admin status from ${admin.username}`}
+                aria-label={
+                  admin.id === meId ? `Step down: remove admin status from ${admin.username}` : `Remove admin status from ${admin.username}`
+                }
               >
                 {admin.id === meId ? "Step down" : "Remove admin"}
               </Button>

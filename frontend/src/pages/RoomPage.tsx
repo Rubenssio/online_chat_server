@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router";
 
 import { Alert, Box, Button, Chip, Link, Paper, Typography } from "@mui/material";
@@ -7,6 +7,7 @@ import { ApiError, errorMessage } from "../api/client";
 import { roomsApi, type Member, type Room } from "../api/rooms";
 import { ChatLayout } from "../components/ChatLayout";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { usePageTitle } from "../components/usePageTitle";
 import { ChatView } from "../messages/ChatView";
 import { useRealtime } from "../realtime/RealtimeContext";
 import { InviteForm } from "../rooms/InviteForm";
@@ -37,9 +38,13 @@ export function RoomPage({ meId }: { meId: number }) {
 }
 
 function NotFound({ text = "This room does not exist or you have no access to it." }: { text?: string }) {
+  usePageTitle("Room not available");
   return (
     <ChatLayout>
       <Paper sx={{ p: 3 }}>
+        <Typography variant="h5" component="h1" gutterBottom>
+          Room not available
+        </Typography>
         <Alert severity="info" role="alert">
           {text}
         </Alert>
@@ -64,11 +69,20 @@ function RoomView({ roomId, meId }: { roomId: number; meId: number }) {
   const [managing, setManaging] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  usePageTitle(room ? `# ${room.name}` : null);
+
+  // Loads are numbered; only a load that started after the removal may clear its notice (an older answer
+  // could still show the old membership).
+  const loadSeq = useRef(0);
+  const removedAtSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const next = await roomsApi.get(roomId);
       setRoom(next);
+      // Back in the room (unbanned and rejoined, e.g. from another tab): the "removed" notice no longer applies.
+      if (next.my_role !== null && seq > removedAtSeq.current) setRemoved(null);
       setMembers(next.my_role ? await roomsApi.members(roomId) : []);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) setMissing(true);
@@ -85,6 +99,7 @@ function RoomView({ roomId, meId }: { roomId: number; meId: number }) {
         void load();
       } else if (frame.type === "room_removed" && frame.room_id === roomId) {
         setManaging(false);
+        removedAtSeq.current = loadSeq.current;
         setRemoved(frame.reason);
       }
     });

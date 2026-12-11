@@ -121,7 +121,7 @@ try {
   await alice.getByRole("heading", { name: `# ${roomName}` }).waitFor();
   await carol.goto(alice.url());
   await carol.getByRole("button", { name: "Join room" }).click();
-  await carol.getByRole("button", { name: `Add ${aliceName} as a friend` }).click();
+  await carol.getByRole("button", { name: `Add friend (${aliceName})` }).click();
   await carol.getByText(`Friend request sent to ${aliceName}.`).waitFor();
   await alice.getByRole("link", { name: "Friend requests: 1 pending" }).waitFor(LIVE);
   check(true, "friend request from a room's member list reaches the recipient");

@@ -214,6 +214,20 @@ describe("room view (2.4.5, 4.1.1)", () => {
     expect(screen.queryByRole("heading", { name: "# engineering" })).not.toBeInTheDocument();
   });
 
+  it("drops the removed notice when the user is back in the room, e.g. rejoined in another tab (M09)", async () => {
+    let r = room({ my_role: "member", owner: BOB });
+    api({ ...roomRoutes(r), "GET /api/rooms/10": () => ({ status: 200, body: r }) }, [r]);
+    renderApp("/rooms/10");
+    await screen.findByRole("heading", { name: "# engineering" });
+    const socket = await socketReady();
+    act(() => socket.serverSend({ type: "room_removed", room_id: 10, reason: "banned" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You were removed from this room");
+    // Unbanned and rejoined elsewhere: the server says the room changed, and the user is a member again.
+    r = room({ my_role: "member", owner: BOB });
+    act(() => socket.serverSend({ type: "room_changed", room_id: 10 }));
+    expect(await screen.findByRole("heading", { name: "# engineering" })).toBeInTheDocument();
+  });
+
   it("refetches the members when the server says the room changed", async () => {
     const r = room();
     let members = MEMBERS;
@@ -246,7 +260,7 @@ describe("Manage Room modal (2.4.7, 4.5)", () => {
     expect(within(dave).getByRole("button", { name: "Remove admin status from dave" })).toBeInTheDocument();
     expect(within(dave).getByRole("button", { name: "Ban dave" })).toBeInTheDocument();
     const bob = within(table).getByRole("row", { name: /bob/ });
-    for (const name of ["Make bob admin", "Ban bob", "Remove bob from room"]) {
+    for (const name of ["Make admin (bob)", "Ban bob", "Remove from room (bob)"]) {
       expect(within(bob).getByRole("button", { name })).toBeInTheDocument();
     }
     expect(within(dialog).getByRole("tab", { name: "Settings" })).toBeInTheDocument();
@@ -278,7 +292,7 @@ describe("Manage Room modal (2.4.7, 4.5)", () => {
 
   it("makes a member admin", async () => {
     const { fetchMock, user, dialog } = await openManage(room(), { "PUT /api/rooms/10/admins/2": { status: 204 } });
-    await user.click(within(dialog).getByRole("button", { name: "Make bob admin" }));
+    await user.click(within(dialog).getByRole("button", { name: "Make admin (bob)" }));
     await waitFor(() => expect(callInit(fetchMock, "PUT /api/rooms/10/admins/2")).toBeDefined());
   });
 
