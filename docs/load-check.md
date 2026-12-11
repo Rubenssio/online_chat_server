@@ -48,7 +48,8 @@ scheduling delay; the server side is at least this fast.
 | Public catalog | 16 ms | |
 | Sockets still open at the end | 300/300 | |
 
-Result: PASS.
+Result: PASS. A second run on the final M10 code (after the review fixes) gave presence max 25 ms, messages p95 44 ms
+and max 78 ms, history 18 ms per page, member list 20 ms: PASS.
 
 Not measured here: many rooms per user (3.1 sizing: about 20 rooms and 50 contacts per user). Room and
 contact lists are single indexed queries per user; the backend tests cover their behaviour, not their speed.
