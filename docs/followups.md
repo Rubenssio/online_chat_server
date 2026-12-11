@@ -73,3 +73,11 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   outbound handling); matters only if `/chat_admin/ban` was missed. Sign-outs now wait on the backend per local
   contact; where Prosody cannot wait, the stripped copy loses status text for non-banned contacts too. The 5 s
   timer per check is never cancelled and a timed-out request is not aborted (cheap) (source: PR #27 round 2).
+- [S02b] Unread: loads are ordered only against each other; a load sent before a live `unread`/`message_created`
+  update but answered after it still overwrites that update until the next frame or load (pre-existing)
+  (source: PR #28).
+- [S02b] Both ordering fixes assume a later request returns newer data; true for one backend, worth a comment if
+  requests ever go to different replicas. The `UnreadProvider` counters must never be reset on user change
+  (they only grow; a reset would break the ordering) (source: PR #28).
+- [S02b] `xmpp.test.tsx` "admin link is not shown to other users" waits by reading the mock's recorded results;
+  a hand-held reply like the other S02b tests would read better (source: PR #28).

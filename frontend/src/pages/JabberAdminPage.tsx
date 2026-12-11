@@ -200,6 +200,8 @@ export function JabberAdminPage() {
       previous.current = next;
       setStatus(next);
       setError(null);
+      setEnded(false); // "Refresh now" worked again (signed in anew in another tab): resume polling
+
     } catch (err) {
       if (seq < applied.current) return;
       applied.current = seq;

@@ -254,6 +254,20 @@ describe("Jabber admin page refresh (S02b)", () => {
     expect(countCalls(fetchMock, STATUS_KEY)).toBe(after);
   });
 
+  it("resumes polling when a manual refresh succeeds after a 401", async () => {
+    let ended = true;
+    signedIn(true, () => (ended ? { status: 401, body: { detail: "not_authenticated" } } : { status: 200, body: STATUS }));
+    renderApp("/admin/jabber");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Your session has ended"));
+    expect(screen.getByRole("button", { name: "Pause auto-refresh" })).toBeDisabled();
+    ended = false;
+    await userEvent.click(screen.getByRole("button", { name: "Refresh now" }));
+    await screen.findByText("bob@chat-a.test/laptop");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pause auto-refresh" })).toBeEnabled();
+    expect(screen.getByText(/Refreshes every 5 seconds/)).toBeTruthy();
+  });
+
   it("keeps polling while the Jabber server is unreachable (503)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = signedIn(true, { status: 503, body: { detail: "xmpp_unavailable" } });
