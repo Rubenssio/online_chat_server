@@ -53,6 +53,8 @@ class Watch:
 
     errors: dict[str, str] = field(default_factory=dict[str, str])  # message id -> error condition
     subscribe_from: set[str] = field(default_factory=set[str])
+    texts: list[str] = field(default_factory=list[str])  # status and error texts that arrived
+    unavailable_from: set[str] = field(default_factory=set[str])
 
 
 def watch(client: Client) -> Watch:
@@ -60,11 +62,17 @@ def watch(client: Client) -> Watch:
 
     def on_error(msg: Message) -> None:
         seen.errors[str(msg["id"])] = str(msg["error"]["condition"])
+        seen.texts += [str(msg["body"]), str(msg["error"]["text"])]
 
     def on_subscribe(pres: Presence) -> None:
         seen.subscribe_from.add(str(pres["from"].bare))
 
+    def on_unavailable(pres: Presence) -> None:
+        seen.unavailable_from.add(str(pres["from"].bare))
+        seen.texts.append(str(pres["status"]))
+
     client.xmpp.add_event_handler("message_error", on_error)
+    client.xmpp.add_event_handler("presence_unavailable", on_unavailable)
     client.xmpp.add_event_handler("presence_subscribe", on_subscribe)
     return seen
 
@@ -186,6 +194,20 @@ async def run(args: argparse.Namespace) -> bool:
             await asyncio.sleep(1)
             passed &= report(
                 "After the ban: subscription request from 2 not delivered", c2.jid not in w1.subscribe_from
+            )
+
+            # Stanzas that end or answer something still pass, but must not carry text (review of PR #27).
+            w1.texts.clear()
+            c2.xmpp.send_presence(pto=c1.jid, ptype="unavailable", pstatus="leak-status")
+            error = c2.xmpp.make_message(mto=c1.xmpp.boundjid.full, mbody="leak-error", mtype="error")
+            error["error"]["condition"] = "undefined-condition"
+            error["error"]["text"] = "leak-error-text"
+            error.send()
+            await asyncio.sleep(1)
+            leaked_text = [x for x in w1.texts if x.startswith("leak-")]
+            arrived = "(the sign-out arrived without its text)" if c2.jid in w1.unavailable_from else ""
+            passed &= report(
+                f"After the ban: no text in unavailable presence or errors {arrived}", not leaked_text
             )
 
             send(c3, c1, "from-3")
