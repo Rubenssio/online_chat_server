@@ -316,3 +316,34 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   dialog reading was flagged for the owner to confirm (see the first M08 entry). The rest are in
   `docs/followups.md`.
 - [routine] Released v0.9.0: PR #19 dev -> main, tag on the merge commit 4f2f9c7.
+
+## 2026-12-11 M09 UI and accessibility pass
+- [would-have-asked] Top menu per Appendix A: page links, a "Profile ▾" menu (Profile, Delete account) and a
+  separate Sign out. Under 900 px everything folds into one "Menu" button. Option rejected: keep the flat row
+  of links (it overflowed on phones and had no "Profile ▼").
+- [would-have-asked] Accessible names of a few buttons changed so they contain the visible text (axe
+  `label-content-name-mismatch`, WCAG 2.5.3): "Make admin (bob)", "Remove from room (bob)", "Add friend
+  (bob)". Earlier e2e scripts were updated. The names e2e tests rely on are now listed in
+  `docs/ui-contract.md`.
+- [would-have-asked] "Invite user" and "Manage room" stay in the room header instead of under the member list
+  as drawn in the wireframe: on narrow screens the sidebar stacks below the chat, and the actions would be
+  far down the page.
+- [routine] The right sidebar can be hidden on wide screens (wireframe: "collapsable"); the choice is kept in
+  localStorage. Sessions and Profile now use the same layout, so rooms, contacts and unread badges are
+  visible on every signed-in page.
+- [routine] Focus rings come from the theme: a white-and-dark-blue double ring that shows on the blue top bar
+  and on white paper, with no transition. Text fields get a soft ring on top of MUI's thicker border.
+- [routine] Every page has a skip link, a `document.title` and one `h1`. Forms that autofocus their first
+  field (sign in, register, password reset) keep doing so; their focus already starts inside `main`.
+- [routine] Pages are lazy-loaded and `mui` and `vendor` are separate chunks: the largest file is 357 kB
+  (was 682 kB), and the first screen loads only the sign-in code.
+- [routine] Follow-ups done: nginx headers in one include file, bundle split, stale "removed" notice, a message
+  deleted during a reload reappearing, multi-file paste note, `room_changed` for rooms that banned or invited a
+  deleted user, CSP note for downloads. Deferred to M10: keep older loaded pages after a reconnect (needs a
+  "changes since" API; reading position is lost only on reconnect).
+- [routine] E2E suite runner `frontend/e2e/run-all.sh`. Scenarios start 30 s apart because registration is
+  limited to 10 per minute per IP and all scenarios register from one container. Option rejected: a setting
+  that relaxes the rate limit for tests (a security control that is easy to leave switched off).
+- [routine] Test-writer wrote `m09-ui.mjs` (205 checks, axe-core on 16 screens) from the requirements and the
+  new UI contract, without reading `src/`. Its contract gaps went into `docs/ui-contract.md`. Two of its
+  checks were adjusted: autofocus pages, and waiting for React before reading the unfocused style.
