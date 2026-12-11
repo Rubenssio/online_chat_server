@@ -46,8 +46,8 @@ jobs:
       # Failed tests also become annotations, readable through the API without downloading the log.
       - run: |
           set -o pipefail
-          uv run --directory backend pytest -q -rfE --tb=line 2>&1 | tee pytest.log || {
-            grep -E '^(FAILED|ERROR) |^E  |Error:' pytest.log | head -20 | sed 's/^/::error::/'
+          uv run --directory backend pytest -q -rfE --tb=short 2>&1 | tee pytest.log || {
+            grep -E '^(FAILED|ERROR) ' pytest.log | head -20 | sed 's/^/::error::/' || true
             exit 1
           }
 
