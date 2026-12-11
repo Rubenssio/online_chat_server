@@ -149,6 +149,18 @@ async def cleanup_chat_users(engine: AsyncEngine) -> None:
         await conn.execute(text("DELETE FROM users WHERE email LIKE :p"), {"p": f"%@{EMAIL_DOMAIN}"})
 
 
+async def purge_on_a(url: str, secret: str, count: int) -> None:
+    """Delete the seeded users' Jabber data on A, as account deletion in the web chat does."""
+    async with httpx.AsyncClient(timeout=10) as http:
+        for n in range(1, count + 1):
+            with contextlib.suppress(httpx.HTTPError):
+                await http.post(
+                    f"{url}/chat_admin/end-user",
+                    json={"username": f"xmpp_a_{n}", "purge": True},
+                    headers={"X-Internal-Secret": secret},
+                )
+
+
 async def unregister_all(clients: Sequence[Client]) -> None:
     async def one(c: Client) -> None:
         with contextlib.suppress(Exception):
@@ -280,6 +292,7 @@ async def run(args: argparse.Namespace) -> bool:
             await unregister_all(b_clients)
         await disconnect_all([*a_clients, *b_clients])
         if not args.keep:
+            await purge_on_a(args.admin_url, settings.xmpp_internal_secret, args.clients)
             await cleanup_chat_users(engine)
         await engine.dispose()
     print("RESULT:", "PASS" if passed else "FAIL")

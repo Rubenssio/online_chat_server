@@ -5,8 +5,11 @@
 module:depends("http");
 
 local filters = require "util.filters";
+local hashes = require "util.hashes";
 local json = require "util.json";
 local jid_split = require "util.jid".split;
+local nodeprep = require "util.encodings".stringprep.nodeprep;
+local storagemanager = require "core.storagemanager";
 
 local secret = module:get_option_string("chat_internal_secret");
 local host = module.host;
@@ -155,9 +158,14 @@ local function federation_traffic()
 	return list;
 end
 
+local function authorized(request)
+	local given = request.headers.x_internal_secret;
+	return secret ~= nil and type(given) == "string" and hashes.equals(given, secret);
+end
+
 local function status(event)
 	local request, response = event.request, event.response;
-	if not secret or request.headers.x_internal_secret ~= secret then
+	if not authorized(request) then
 		return 403;
 	end
 	response.headers.content_type = "application/json";
@@ -172,9 +180,38 @@ local function status(event)
 	});
 end
 
+-- POST /chat_admin/end-user {"username": str, "purge": bool}: the backend calls it when a chat account is
+-- deleted (purge) or its password was reset (sessions only). Closes the user's Jabber sessions; with purge
+-- also deletes the user's stored Jabber data.
+local function end_user(event)
+	local request = event.request;
+	if not authorized(request) then
+		return 403;
+	end
+	local body = json.decode(request.body or "");
+	local username = type(body) == "table" and type(body.username) == "string" and nodeprep(body.username) or nil;
+	if not username then
+		return 400;
+	end
+	local user = prosody.bare_sessions[username .. "@" .. host];
+	if user then
+		local sessions = {};
+		for _, session in pairs(user.sessions) do sessions[#sessions + 1] = session; end
+		for _, session in ipairs(sessions) do
+			session:close({ condition = "not-authorized"; text = "Your chat account changed; sign in again" });
+		end
+	end
+	if body.purge == true then
+		storagemanager.purge(username, host);
+	end
+	module:log("info", "ended Jabber sessions of %s@%s%s", username, host, body.purge == true and " and deleted its data" or "");
+	return 204;
+end
+
 module:provides("http", {
 	default_path = "/chat_admin";
 	route = {
 		["GET /status"] = status;
+		["POST /end-user"] = end_user;
 	};
 });

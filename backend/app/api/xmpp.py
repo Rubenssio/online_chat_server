@@ -19,7 +19,7 @@ from app.auth import Auth, verify_password
 from app.config import get_settings
 from app.db import get_session
 from app.models import User
-from app.ratelimit import XMPP_LOGIN, Limiter, enforce
+from app.ratelimit import XMPP_FAILURES_PER_IP, XMPP_LOGIN, Limiter, count, enforce, refuse_if_blocked
 from app.xmpp import XmppAdmin, XmppUnavailable
 
 log = logging.getLogger(__name__)
@@ -46,21 +46,35 @@ Name = Annotated[str, Field(max_length=128)]
 class AuthIn(BaseModel):
     username: Name
     password: Name
+    # The Jabber client's address as Prosody sees it; failures are limited per IP.
+    ip: Annotated[str | None, Field(max_length=64)] = None
 
 
 class UserExistsIn(BaseModel):
     username: Name
 
 
+class AuthOut(BaseModel):
+    # Prosody remembers it per username: a different id means the name now belongs to a new account, and
+    # the old account's Jabber data (contacts, offline messages) is wiped before it signs in.
+    user_id: int
+
+
 @internal.post("/auth")
-async def xmpp_auth(body: AuthIn, db: Db, limiter: Limiter) -> dict[str, Any]:
+async def xmpp_auth(body: AuthIn, db: Db, limiter: Limiter) -> AuthOut:
     name = body.username.lower()
-    # Same per-account brake as the web sign-in: guesses through a Jabber client are slowed down too.
+    # Prosody always sends the client IP; without one there is nothing to key the per-IP limit on.
+    ip = body.ip
+    if ip:
+        refuse_if_blocked(limiter, XMPP_FAILURES_PER_IP, ip)
+    # A per-account brake like the web sign-in's (its own counter): guesses through Jabber are slowed down.
     enforce(limiter, XMPP_LOGIN, name)
     user = await db.scalar(select(User).where(func.lower(User.username) == name))
     if not await verify_password(user.password_hash if user else None, body.password) or user is None:
+        if ip:
+            count(limiter, XMPP_FAILURES_PER_IP, ip)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
-    return {}
+    return AuthOut(user_id=user.id)
 
 
 @internal.post("/user-exists")

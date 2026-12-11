@@ -92,7 +92,8 @@ services:
       XMPP_INTERNAL_SECRET: ${XMPP_INTERNAL_SECRET:-dev-xmpp-secret}
       XMPP_S2S_SECURE_AUTH: ${XMPP_S2S_SECURE_AUTH:-false}
     ports:
-      - "${XMPP_PORT:-5222}:5222"
+      # Localhost by default, like Mailpit; set XMPP_BIND=0.0.0.0 to let other machines connect.
+      - "${XMPP_BIND:-127.0.0.1}:${XMPP_PORT:-5222}:5222"
     networks:
       default:
         aliases:
