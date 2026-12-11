@@ -80,11 +80,15 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   const oldestId = useRef<number | null>(null);
   // Bumped by every reload of the newest page; an older page requested before that is stale and dropped.
   const generation = useRef(0);
+  // Ids deleted (by frame) while this chat is open. A page requested before a deletion may still contain the
+  // message; ids are never reused, so filtering every page by this set keeps it gone.
+  const deletedIds = useRef(new Set<number>());
 
   const loadNewest = useCallback(async () => {
     generation.current += 1;
     try {
-      const page = await messagesApi.page(target, undefined, PAGE_SIZE);
+      const fetched = await messagesApi.page(target, undefined, PAGE_SIZE);
+      const page = { ...fetched, items: fetched.items.filter((m) => !deletedIds.current.has(m.id)) };
       // Again when applying: an older page requested while this reload was in flight is stale too.
       generation.current += 1;
       const first = page.items[0]?.id ?? null;
@@ -117,7 +121,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
       const page = await messagesApi.page(target, before, PAGE_SIZE);
       if (generation.current !== started) return; // the list was reloaded meanwhile; this page would leave a gap
       oldestId.current = page.items[0]?.id ?? before;
-      setMessages((current) => mergeMessages(current, page.items));
+      setMessages((current) => mergeMessages(current, page.items.filter((m) => !deletedIds.current.has(m.id))));
       setHasMore(page.has_more);
     } catch (err) {
       setError(errorMessage(err));
@@ -128,7 +132,6 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   }, [target]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch; state changes after the request
     void loadNewest();
     return subscribe((frame) => {
       if (frame.type === "ready") {
@@ -143,6 +146,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
         setMessages((current) => updateQuotes(replaceLoaded(current, message), message.id, message));
       } else if (frame.type === "message_deleted") {
         const id = frame.message_id;
+        deletedIds.current.add(id);
         setMessages((current) => updateQuotes(current.filter((m) => m.id !== id), id, null));
       }
     });
@@ -170,6 +174,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   const remove = useCallback(
     async (id: number) => {
       await messagesApi.remove(target, id);
+      deletedIds.current.add(id);
       setMessages((current) => updateQuotes(current.filter((m) => m.id !== id), id, null));
     },
     [target],

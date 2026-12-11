@@ -30,6 +30,8 @@ export function MessageComposer({ replyTo, onCancelReply, onSend }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [comment, setComment] = useState("");
+  // Shown when a paste held several files: one attachment per message, so the rest are not sent (2.6.2).
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const bytes = messageBytes(text);
@@ -61,6 +63,7 @@ export function MessageComposer({ replyTo, onCancelReply, onSend }: Props) {
 
   function choose(chosen: File | null) {
     setError(null);
+    setPasteNote(null);
     setFile(chosen);
     if (!chosen) setComment("");
   }
@@ -76,6 +79,9 @@ export function MessageComposer({ replyTo, onCancelReply, onSend }: Props) {
     if (pasted) {
       event.preventDefault();
       choose(pasted);
+      if (event.clipboardData.files.length > 1) {
+        setPasteNote(`Only one file per message: attached ${pasted.name || "pasted file"}.`);
+      }
     }
   }
 
@@ -182,6 +188,11 @@ export function MessageComposer({ replyTo, onCancelReply, onSend }: Props) {
             ? `${bytes} of ${MAX_MESSAGE_BYTES} bytes.`
             : "Enter to send, Shift+Enter for a new line. Paste a file or image to attach it."}
       </Typography>
+      {pasteNote && (
+        <Typography role="status" variant="caption" color="warning.dark" sx={{ display: "block" }}>
+          {pasteNote}
+        </Typography>
+      )}
       {error && (
         <Alert severity="error" role="alert" sx={{ mt: 1 }}>
           {error}

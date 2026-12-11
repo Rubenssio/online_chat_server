@@ -264,7 +264,7 @@ describe("live updates (2.5.6, 3.2)", () => {
     const ids = within(list).getAllByRole("listitem").map((li) => li.getAttribute("data-message-id"));
     expect(ids).toEqual(["1", "2", "3"]);
     expect(screen.queryByText("other room")).not.toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "" }).textContent ?? "").toBe("bob: second");
+    expect(screen.getByRole("status", { name: "New messages" }).textContent ?? "").toBe("bob: second");
 
     act(() => socket.serverSend({ type: "message_updated", message: msg(1, { text: "Hello all", edited_at: "2026-12-10T11:00:00Z" }) }));
     expect(await screen.findAllByText("Hello all")).toHaveLength(2); // the message and its quote
@@ -292,6 +292,34 @@ describe("live updates (2.5.6, 3.2)", () => {
     await screen.findByText("message 1");
     await socketReady();
     expect(await screen.findByText("missed while offline")).toBeInTheDocument();
+  });
+});
+
+describe("reload races (M09)", () => {
+  it("a message deleted while the post-reconnect reload is in flight stays gone", async () => {
+    let calls = 0;
+    let answer: (reply: Response) => void = () => {};
+    const fetchMock = api([msg(1), msg(2, { text: "doomed" })]);
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input) === "/api/rooms/10/messages?limit=50" && ++calls === 2) {
+        // The reload after `ready`: answer later, with the page as it was before the deletion.
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      }
+      return base ? base(input, init) : Promise.reject(new Error("no fetch"));
+    });
+    renderApp("/rooms/10");
+    await screen.findByText("doomed");
+    const socket = await socketReady();
+    await waitFor(() => expect(calls).toBe(2));
+    act(() => socket.serverSend({ type: "message_deleted", room_id: 10, peer_id: null, message_id: 2 }));
+    await waitFor(() => expect(screen.queryByText("doomed")).not.toBeInTheDocument());
+    const stale = { items: [msg(1), msg(2, { text: "doomed" })], has_more: false };
+    await act(async () => answer(new Response(JSON.stringify(stale), { status: 200 })));
+    await screen.findByText("message 1");
+    expect(screen.queryByText("doomed")).not.toBeInTheDocument();
   });
 });
 
@@ -407,6 +435,19 @@ describe("attachments (2.6.1-2.6.3, 4.3)", () => {
     expect((form.get("file") as File).name).toBe("image.png");
     const image = await screen.findByRole("img", { name: "cat.png" });
     expect(image).toHaveAttribute("src", "/api/attachments/8");
+  });
+
+  it("says so when a paste holds several files, and attaches only the first (M09)", async () => {
+    api([]);
+    renderApp("/rooms/10");
+    await screen.findByText("No messages yet. Say hello!");
+    const input = screen.getByRole("textbox", { name: "Message" });
+    const first = new File(["a"], "a.txt", { type: "text/plain" });
+    const second = new File(["b"], "b.txt", { type: "text/plain" });
+    fireEvent.paste(input, { clipboardData: { files: [first, second], getData: () => "" } });
+    expect(await screen.findByLabelText("Attached file a.txt")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Attached file b.txt")).not.toBeInTheDocument();
+    expect(screen.getByText("Only one file per message: attached a.txt.")).toHaveAttribute("role", "status");
   });
 
   it("warns about an image over 3 MB before sending, and can remove the file", async () => {
