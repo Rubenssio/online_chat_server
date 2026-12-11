@@ -11,6 +11,9 @@ With the stack up (`docker compose up -d --wait`):
 docker compose -f /abs/path/compose.yaml --profile test run --rm backend-test python -m loadtest.load_check
 ```
 
+Run it only against a development database: it writes to the database in `DATABASE_URL` and deletes every user
+whose email ends in `@load.test` and the room named `load-room`.
+
 Options: `--clients 300 --members 1000 --history 10000 --sends 50 --keep` (`--help` for details). The exit code
 is 0 on PASS. The script is `backend/loadtest/load_check.py`.
 

@@ -10,6 +10,8 @@ What it does:
 5. Times history pages (newest, oldest, the whole history) and the member list of the big room.
 6. Deletes everything it seeded (unless `--keep`).
 
+Development databases only: it deletes every `*@load.test` user and the room `load-room` in DATABASE_URL.
+
 Run (stack up):
   docker compose -f <abs>/compose.yaml --profile test run --rm backend-test python -m loadtest.load_check
 """
