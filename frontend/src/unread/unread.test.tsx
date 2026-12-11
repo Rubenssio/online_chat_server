@@ -160,6 +160,34 @@ describe("indicators (2.7.1, 4.4, 2.5.6)", () => {
     expect(calls(fetchMock, "GET /api/unread")).toBeGreaterThan(before);
   });
 
+  it("keeps the newest counts when an older load answers last", async () => {
+    // Load 1 (ready) answers 2; load 2 (a second ready) is held with a stale 5; load 3 (after a deletion)
+    // answers 1. Releasing load 2 afterwards must not bring back its older counts.
+    let served = 0;
+    let release: (reply: Reply) => void = () => undefined;
+    const reply = (count: number): Reply => ({ status: 200, body: { rooms: [{ room_id: 10, count }], dialogs: [] } });
+    api({
+      unread: () => {
+        served += 1;
+        if (served === 1) return reply(2);
+        if (served === 2) return new Promise<Reply>((resolve) => (release = resolve));
+        return reply(1);
+      },
+    });
+    renderApp("/");
+    const socket = await socketReady();
+    await waitFor(() => expect(roomLink()).toHaveAccessibleName("# engineering 2 unread"));
+    act(() => socket.serverSend({ type: "ready", user_id: ALICE.id, presence: [{ user_id: ALICE.id, status: "online" }] }));
+    await waitFor(() => expect(served).toBe(2));
+    act(() => socket.serverSend({ type: "message_deleted", room_id: 10, peer_id: null, message_id: 5 }));
+    await waitFor(() => expect(roomLink()).toHaveAccessibleName("# engineering 1 unread"));
+    await act(async () => {
+      release(reply(5));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(roomLink()).toHaveAccessibleName("# engineering 1 unread");
+  });
+
   it("drops the room's count when the user loses the room", async () => {
     api({ unread: { rooms: [{ room_id: 10, count: 4 }], dialogs: [] } });
     renderApp("/");
