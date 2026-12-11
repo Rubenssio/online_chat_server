@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { Box, CircularProgress, Container, Paper, Typography } from "@mui/material";
 
@@ -8,6 +8,7 @@ import { useAuth } from "./auth/AuthContext";
 import { AppHeader } from "./components/AppHeader";
 import { ChatLayout } from "./components/ChatLayout";
 import { HealthStatus } from "./components/HealthStatus";
+import { PageErrorBoundary } from "./components/PageErrorBoundary";
 import { usePageTitle } from "./components/usePageTitle";
 import { ContactsProvider } from "./contacts/ContactsContext";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -68,6 +69,8 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 export function App() {
   const { state } = useAuth();
+  // A new page gets a fresh error boundary: navigating away from a failed page recovers.
+  const { pathname } = useLocation();
   return (
     <RealtimeProvider>
       <RoomsProvider>
@@ -79,37 +82,39 @@ export function App() {
         {state.status === "loading" ? (
           <Loading />
         ) : (
-          <Suspense fallback={<Loading />}>
-            <Routes>
-              <Route path="/" element={<RequireUser render={(user) => <HomePage user={user} />} />} />
-              <Route path="/rooms" element={<RequireUser render={() => <PublicRoomsPage />} />} />
-              <Route path="/rooms/private" element={<RequireUser render={() => <PrivateRoomsPage />} />} />
-              <Route path="/rooms/:id" element={<RequireUser render={(user) => <RoomPage meId={user.id} />} />} />
-              <Route path="/contacts" element={<RequireUser render={() => <ContactsPage />} />} />
-              <Route path="/dialogs/:id" element={<RequireUser render={(user) => <DialogPage meId={user.id} />} />} />
-              <Route path="/sessions" element={<RequireUser render={() => <SessionsPage />} />} />
-              <Route path="/profile" element={<RequireUser render={(user) => <ProfilePage user={user} />} />} />
-              <Route
-                path="/signin"
-                element={
-                  <GuestOnly>
-                    <SignInPage />
-                  </GuestOnly>
-                }
-              />
-              <Route
-                path="/register"
-                element={
-                  <GuestOnly>
-                    <RegisterPage />
-                  </GuestOnly>
-                }
-              />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
+          <PageErrorBoundary key={pathname}>
+            <Suspense fallback={<Loading />}>
+              <Routes>
+                <Route path="/" element={<RequireUser render={(user) => <HomePage user={user} />} />} />
+                <Route path="/rooms" element={<RequireUser render={() => <PublicRoomsPage />} />} />
+                <Route path="/rooms/private" element={<RequireUser render={() => <PrivateRoomsPage />} />} />
+                <Route path="/rooms/:id" element={<RequireUser render={(user) => <RoomPage meId={user.id} />} />} />
+                <Route path="/contacts" element={<RequireUser render={() => <ContactsPage />} />} />
+                <Route path="/dialogs/:id" element={<RequireUser render={(user) => <DialogPage meId={user.id} />} />} />
+                <Route path="/sessions" element={<RequireUser render={() => <SessionsPage />} />} />
+                <Route path="/profile" element={<RequireUser render={(user) => <ProfilePage user={user} />} />} />
+                <Route
+                  path="/signin"
+                  element={
+                    <GuestOnly>
+                      <SignInPage />
+                    </GuestOnly>
+                  }
+                />
+                <Route
+                  path="/register"
+                  element={
+                    <GuestOnly>
+                      <RegisterPage />
+                    </GuestOnly>
+                  }
+                />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </PageErrorBoundary>
         )}
       </Container>
       </UnreadProvider>

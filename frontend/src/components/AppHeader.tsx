@@ -55,7 +55,7 @@ export function AppHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const theme = useTheme();
-  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const narrow = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
   const [error, setError] = useState<string | null>(null);
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
   const [mainAnchor, setMainAnchor] = useState<HTMLElement | null>(null);
@@ -136,6 +136,7 @@ export function AppHeader() {
                   onClose={closeMenus}
                   slotProps={{ list: { "aria-label": "Main menu" } }}
                 >
+                  <ListSubheader sx={{ lineHeight: 2.5 }}>Signed in as {state.user.username}</ListSubheader>
                   {LINKS.map((link) => (
                     <MenuItem key={link.to} component={RouterLink} to={link.to} onClick={closeMenus} aria-current={current(link.to)}>
                       {link.label}

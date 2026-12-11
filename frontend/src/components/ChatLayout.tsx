@@ -33,7 +33,7 @@ function writeHidden(hidden: boolean) {
  */
 export function ChatLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   const theme = useTheme();
-  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const narrow = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
   const [hiddenChoice, setHiddenChoice] = useState(readHidden);
   const hidden = hiddenChoice && !narrow;
 

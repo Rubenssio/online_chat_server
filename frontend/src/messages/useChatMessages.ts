@@ -91,7 +91,8 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
       const page = { ...fetched, items: fetched.items.filter((m) => !deletedIds.current.has(m.id)) };
       // Again when applying: an older page requested while this reload was in flight is stale too.
       generation.current += 1;
-      const first = page.items[0]?.id ?? null;
+      // From the unfiltered page: if every message on it was deleted, older pages must still load.
+      const first = fetched.items[0]?.id ?? null;
       // Keep only messages newer than the page (frames that raced the request); older pages are dropped,
       // since they may have missed edits and deletions while the socket was down.
       setMessages((current) => {

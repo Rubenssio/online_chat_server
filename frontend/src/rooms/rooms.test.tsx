@@ -228,6 +228,32 @@ describe("room view (2.4.5, 4.1.1)", () => {
     expect(await screen.findByRole("heading", { name: "# engineering" })).toBeInTheDocument();
   });
 
+  it("an older room load answering after the removal does not clear the notice (M09)", async () => {
+    const r = room({ my_role: "member", owner: BOB });
+    let calls = 0;
+    let answer: (reply: Response) => void = () => {};
+    const fetchMock = api(roomRoutes(r), [r]);
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input) === "/api/rooms/10" && ++calls === 2) {
+        // The reload after `ready`: it answers only after the removal, with the membership as it was.
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      }
+      return base ? base(input, init) : Promise.reject(new Error("no fetch"));
+    });
+    renderApp("/rooms/10");
+    await screen.findByRole("heading", { name: "# engineering" });
+    const socket = await socketReady();
+    await waitFor(() => expect(calls).toBe(2));
+    act(() => socket.serverSend({ type: "room_removed", room_id: 10, reason: "banned" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You were removed from this room");
+    await act(async () => answer(new Response(JSON.stringify(r), { status: 200 })));
+    expect(screen.getByRole("alert")).toHaveTextContent("You were removed from this room");
+    expect(screen.queryByRole("heading", { name: "# engineering" })).not.toBeInTheDocument();
+  });
+
   it("refetches the members when the server says the room changed", async () => {
     const r = room();
     let members = MEMBERS;

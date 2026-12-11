@@ -1,10 +1,11 @@
 // M09 UI tests: top menu (4.1, Appendix A "Profile ▼"), skip link, page titles, collapsible sidebar
 // (4.1.1, Appendix A), narrow-screen menu. Contract: docs/ui-contract.md.
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ALICE, renderApp, stubApi } from "../test/fakeApi";
+import { PageErrorBoundary } from "./PageErrorBoundary";
 import { FakeWebSocket } from "../test/fakeWebSocket";
 
 afterEach(() => {
@@ -104,6 +105,7 @@ describe("top menu (4.1)", () => {
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = screen.getByRole("menu", { name: "Main menu" });
     const items = within(menu).getAllByRole("menuitem").map((el) => el.textContent);
+    expect(within(menu).getByText("Signed in as alice")).toBeInTheDocument();
     expect(items).toEqual(["Public Rooms", "Private Rooms", "Contacts", "Sessions", "Profile", "Delete account", "Sign out"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Contacts" }));
     expect(await screen.findByRole("heading", { name: "Contacts", level: 1 })).toBeInTheDocument();
@@ -130,5 +132,21 @@ describe("sidebar (4.1.1)", () => {
     await screen.findByRole("heading", { name: "Welcome, alice" });
     await user.click(screen.getByRole("button", { name: "Show sidebar" }));
     expect(screen.getByRole("complementary", { name: "Rooms, contacts and members" })).toBeInTheDocument();
+  });
+});
+
+describe("page errors", () => {
+  it("shows a reload button instead of a blank page when a page fails to load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); // React logs the caught error
+    const Broken = () => {
+      throw new Error("chunk missing");
+    };
+    render(
+      <PageErrorBoundary>
+        <Broken />
+      </PageErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 });
