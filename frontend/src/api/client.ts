@@ -98,6 +98,7 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "Files can be at most 20 MB.",
   image_too_large: "Images can be at most 3 MB.",
   attachment_not_found: "That file is no longer available.",
+  xmpp_unavailable: "The Jabber server is not reachable right now.",
 };
 
 /** A sentence for the user describing an error from apiRequest. */

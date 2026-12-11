@@ -47,6 +47,9 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
   `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/frontend/e2e:/e2e:ro -v $C/.local/shots:/out mcr.microsoft.com/playwright:v1.49.0-noble sh /e2e/run-all.sh`
   Append scenario names (`m09-ui.mjs`) to run only those. `m09-ui.mjs` runs axe-core on every screen.
 - Load check (stack must be up; seeds and deletes its own data): `docker compose -f $C/compose.yaml --profile test run --rm backend-test python -m loadtest.load_check`
+- Jabber federation check (branch `next`, stack up; 50+50 clients, `--hold 60` keeps them for the dashboard):
+  `docker compose -f $C/compose.yaml --profile test run --rm backend-test python -m loadtest.xmpp_check`.
+  Its UI e2e `s01-jabber.mjs` runs only when named.
 - New migration: `docker compose -f $C/compose.yaml --profile test run --rm backend-test alembic revision --autogenerate -m "msg"`
 
 ## Environment gotchas

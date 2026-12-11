@@ -203,6 +203,10 @@ local function end_user(event)
 	end
 	if body.purge == true then
 		storagemanager.purge(username, host);
+		-- Mark the name as owned by no account: the closed sessions may still flush unacknowledged stanzas
+		-- into offline storage after this purge, so the next sign-in under this name purges again
+		-- (mod_auth_chat compares this record with the signing-in account's id).
+		module:open_store("chat_account"):set(username, { user_id = false });
 	end
 	module:log("info", "ended Jabber sessions of %s@%s%s", username, host, body.purge == true and " and deleted its data" or "");
 	return 204;

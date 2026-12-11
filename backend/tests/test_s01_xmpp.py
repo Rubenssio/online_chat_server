@@ -13,13 +13,14 @@ Registration is limited to 10 per 60 s per IP (fresh per test), so a test regist
 """
 
 from collections.abc import Callable
+from email.message import EmailMessage
 from typing import Any
 
 import httpx
 from fastapi import FastAPI
 
 from app.xmpp import XmppUnavailable
-from tests.helpers import PASSWORD, bare_client, register
+from tests.helpers import PASSWORD, bare_client, register, reset_token_from
 
 SECRET = "dev-xmpp-secret"  # noqa: S105  # dev default of XMPP_INTERNAL_SECRET
 INTERNAL = {"X-Internal-Secret": SECRET}
@@ -82,6 +83,10 @@ class FakeXmppAdmin:
         self.result = result if result is not None else STATUS
         self.down = down
         self.calls = 0
+        self.ended: list[tuple[str, bool]] = []
+
+    def end_user(self, username: str, *, purge: bool) -> None:
+        self.ended.append((username, purge))
 
     async def status(self) -> dict[str, Any]:
         self.calls += 1
@@ -489,3 +494,44 @@ async def test_s01_6_auth_user_id_changes_when_a_name_is_reused(
     assert response.status_code == 200, response.text
     assert response.json() == {"user_id": second["id"]}
     assert second["id"] != first["id"]
+
+
+# --- account changes reach the Jabber server (review round 2) ---------------------------------------------
+
+
+async def test_s01_6_account_deletion_ends_and_purges_jabber_user(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    fake = FakeXmppAdmin()
+    app.state.xmpp_admin = fake
+    await register(client, "alice@example.com", "Alice")
+    deleted = await client.post("/api/auth/account/delete", json={"password": PASSWORD})
+    assert deleted.status_code == 204, deleted.text
+    assert fake.ended == [("Alice", True)]
+
+
+async def test_s01_6_wrong_password_deletion_leaves_jabber_alone(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    fake = FakeXmppAdmin()
+    app.state.xmpp_admin = fake
+    await register(client, "alice@example.com", "alice")
+    refused = await client.post("/api/auth/account/delete", json={"password": "not-the-password"})
+    assert refused.status_code == 400, refused.text
+    assert fake.ended == []
+
+
+async def test_s01_6_password_reset_ends_jabber_sessions_without_purge(
+    app: FastAPI, client: httpx.AsyncClient, outbox: list[EmailMessage]
+) -> None:
+    fake = FakeXmppAdmin()
+    app.state.xmpp_admin = fake
+    await register(client, "alice@example.com", "alice")
+    forgot = await client.post("/api/auth/password/forgot", json={"email": "alice@example.com"})
+    assert forgot.status_code in (200, 202), forgot.text
+    token = reset_token_from(outbox[-1])
+    reset = await client.post(
+        "/api/auth/password/reset", json={"token": token, "new_password": "brand-new-pass-1"}
+    )
+    assert reset.status_code == 204, reset.text
+    assert fake.ended == [("alice", False)]

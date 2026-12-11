@@ -6,6 +6,7 @@ import { AppBar, Box, Button, Divider, ListSubheader, Menu, MenuItem, Toolbar, T
 import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useRealtime } from "../realtime/RealtimeContext";
+import { useXmppInfo } from "../xmpp/useXmppInfo";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { PresenceIndicator } from "./PresenceIndicator";
 
@@ -15,6 +16,8 @@ const LINKS = [
   { to: "/contacts", label: "Contacts" },
   { to: "/sessions", label: "Sessions" },
 ] as const;
+// Shown to site admins only (S01, requirement 6).
+const ADMIN_LINKS = [{ to: "/admin/jabber", label: "Jabber" }] as const;
 
 /** Visible only when focused: the first Tab stop on every page jumps past the menu (keyboard use, 4.x). */
 function SkipLink() {
@@ -60,6 +63,8 @@ export function AppHeader() {
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
   const [mainAnchor, setMainAnchor] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const xmpp = useXmppInfo(state.status === "signedIn" ? state.user.id : null);
+  const links = xmpp?.is_admin ? [...LINKS, ...ADMIN_LINKS] : LINKS;
 
   async function handleSignOut() {
     setError(null);
@@ -137,7 +142,7 @@ export function AppHeader() {
                   slotProps={{ list: { "aria-label": "Main menu" } }}
                 >
                   <ListSubheader sx={{ lineHeight: 2.5 }}>Signed in as {state.user.username}</ListSubheader>
-                  {LINKS.map((link) => (
+                  {links.map((link) => (
                     <MenuItem key={link.to} component={RouterLink} to={link.to} onClick={closeMenus} aria-current={current(link.to)}>
                       {link.label}
                     </MenuItem>
@@ -152,7 +157,7 @@ export function AppHeader() {
               </>
             ) : (
               <>
-                {LINKS.map((link) => (
+                {links.map((link) => (
                   <Button
                     key={link.to}
                     color="inherit"
