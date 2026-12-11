@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../api/client";
-import { messagesApi, type ChatTarget, type Message, type Outgoing } from "../api/messages";
+import { messagesApi, type ChatTarget, type Message, type Outgoing, type ReplyRef } from "../api/messages";
 import type { ServerFrame } from "../realtime/protocol";
 import { useRealtime } from "../realtime/RealtimeContext";
 
@@ -16,19 +16,63 @@ export function mergeMessages(current: Message[], incoming: Message[]): Message[
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-/** Replaces messages that are loaded; ignores others (an edit of history not scrolled to yet). */
-function replaceLoaded(current: Message[], message: Message): Message[] {
-  return current.map((m) => (m.id === message.id ? message : m));
+/** When a message was last edited, comparable; a message never edited is older than any edit. */
+function editedTime(message: Message): number {
+  return message.edited_at === null ? Number.NEGATIVE_INFINITY : Date.parse(message.edited_at);
+}
+
+/** The quote a reply shows of `original` (2.5.3). */
+function quoteOf(original: Message): ReplyRef {
+  const { id, author, text, attachment } = original;
+  return { id, author, text, attachment_name: attachment?.filename ?? null };
 }
 
 /** Replies show the original as it is now: refresh or drop their quote when it changes. */
 function updateQuotes(messages: Message[], id: number, replacement: Message | null): Message[] {
-  return messages.map((m) => {
-    if (m.reply_to?.id !== id) return m;
-    const reply_to = replacement
-      ? { id, author: replacement.author, text: replacement.text, attachment_name: replacement.attachment?.filename ?? null }
-      : null;
-    return { ...m, reply_to };
+  return messages.map((m) => (m.reply_to?.id === id ? { ...m, reply_to: replacement ? quoteOf(replacement) : null } : m));
+}
+
+/**
+ * Applies an edited copy to the loaded messages and to the quotes of replies to it. Ignores a message that is not
+ * loaded (history not scrolled to yet) and a copy older than the one shown (an edit's answer and its frame can
+ * arrive in either order).
+ */
+function applyEdit(current: Message[], message: Message): Message[] {
+  const shown = current.find((m) => m.id === message.id);
+  if (shown && editedTime(shown) > editedTime(message)) return current;
+  return updateQuotes(
+    current.map((m) => (m.id === message.id ? message : m)),
+    message.id,
+    message,
+  );
+}
+
+/**
+ * Brings fetched messages up to what an open chat has already seen: drops messages deleted meanwhile, keeps the
+ * newer copy of edited ones (by `edited_at`, so a page fetched after a later edit still wins), and refreshes or
+ * drops the quotes of replies to them.
+ */
+function freshen(
+  fetched: Message[],
+  deletedIds: ReadonlySet<number>,
+  editedCopies: ReadonlyMap<number, Message>,
+): Message[] {
+  const chosen = fetched
+    .filter((m) => !deletedIds.has(m.id))
+    .map((m) => {
+      const known = editedCopies.get(m.id);
+      return known && editedTime(known) > editedTime(m) ? known : m;
+    });
+  const byId = new Map(chosen.map((m) => [m.id, m]));
+  return chosen.map((m) => {
+    const quoted = m.reply_to?.id;
+    if (quoted === undefined) return m;
+    if (deletedIds.has(quoted)) return { ...m, reply_to: null };
+    // A quoted message on the same pages was fetched with the reply, so its chosen copy is the right one.
+    // Otherwise the remembered edit: at least as new as the quote unless a frame was missed, and then a
+    // reconnect reload follows anyway.
+    const original = byId.get(quoted) ?? editedCopies.get(quoted);
+    return original ? { ...m, reply_to: quoteOf(original) } : m;
   });
 }
 
@@ -87,6 +131,15 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   // Ids deleted (by frame) while this chat is open. A page requested before a deletion may still contain the
   // message; ids are never reused, so filtering every page by this set keeps it gone.
   const deletedIds = useRef(new Set<number>());
+  // The newest copy of every message edited (by frame or by the reader) while this chat is open. A page
+  // requested before an edit still has the older copy; `freshen` keeps the newer one, so the edit is not undone.
+  const editedCopies = useRef(new Map<number, Message>());
+
+  /** Remembers an edited copy unless a newer one is already known (frames and own edits can cross). */
+  const rememberEdit = useCallback((message: Message) => {
+    const known = editedCopies.current.get(message.id);
+    if (!known || editedTime(message) >= editedTime(known)) editedCopies.current.set(message.id, message);
+  }, []);
 
   /**
    * Loads the newest page and then, back to `keepFrom` (the oldest id the reader had loaded), the older
@@ -118,7 +171,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
         const first = fetched[0]?.id;
         const floor = keepFrom !== null && first !== undefined && first <= keepFrom ? keepFrom : null;
         const kept = floor !== null ? fetched.filter((m) => m.id >= floor) : fetched;
-        const items = kept.filter((m) => !deletedIds.current.has(m.id));
+        const items = freshen(kept, deletedIds.current, editedCopies.current);
         // Keep messages newer than the reload (frames that raced it). Older ones it did not reach are dropped
         // rather than kept with a gap or missed edits; "load older" continues from the reloaded oldest.
         const newest = fetched.at(-1)?.id ?? 0;
@@ -146,7 +199,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
       const page = await messagesApi.page(target, before, PAGE_SIZE);
       if (generation.current !== started) return; // the list was reloaded meanwhile; this page would leave a gap
       oldestId.current = page.items[0]?.id ?? before;
-      setMessages((current) => mergeMessages(current, page.items.filter((m) => !deletedIds.current.has(m.id))));
+      setMessages((current) => mergeMessages(current, freshen(page.items, deletedIds.current, editedCopies.current)));
       setHasMore(page.has_more);
     } catch (err) {
       setError(errorMessage(err));
@@ -168,14 +221,15 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
         setMessages((current) => mergeMessages(current, [message]));
       } else if (frame.type === "message_updated") {
         const message = frame.message;
-        setMessages((current) => updateQuotes(replaceLoaded(current, message), message.id, message));
+        rememberEdit(message);
+        setMessages((current) => applyEdit(current, message));
       } else if (frame.type === "message_deleted") {
         const id = frame.message_id;
         deletedIds.current.add(id);
         setMessages((current) => updateQuotes(current.filter((m) => m.id !== id), id, null));
       }
     });
-  }, [target, reload, subscribe]);
+  }, [target, reload, subscribe, rememberEdit]);
 
   const send = useCallback(
     async (text: string, replyToId: number | null, outgoing?: Outgoing) => {
@@ -191,9 +245,10 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   const edit = useCallback(
     async (id: number, text: string) => {
       const message = await messagesApi.edit(target, id, text);
-      setMessages((current) => updateQuotes(replaceLoaded(current, message), id, message));
+      rememberEdit(message);
+      setMessages((current) => applyEdit(current, message));
     },
-    [target],
+    [target, rememberEdit],
   );
 
   const remove = useCallback(
