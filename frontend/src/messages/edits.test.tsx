@@ -479,3 +479,66 @@ describe("reply quotes survive a reconnect reload that was in flight (2.5.3, 4.2
     expect(await shownIds()).toEqual([1, 3, 4, 5]);
   });
 });
+
+describe("a reconnect reload brings what the server has now, not edits remembered before it (2.5.3, 4.2)", { timeout: 20_000 }, () => {
+  const quoteOf4 = (text: string) => ({ id: 4, author: BOB, text, attachment_name: null });
+  /** Room 1..60 (newest page 11..60 loaded); message 50 replies to 4, which is not loaded. */
+  const withReplyTo4 = () =>
+    new FakeHistory(
+      range(1, 60).map((id) => (id === 50 ? msg(50, { text: "the reply", reply_to: quoteOf4("message 4") }) : msg(id))),
+    );
+
+  it("2.5.3: an edit missed while offline replaces a quote that an earlier live edit set", async () => {
+    const history = withReplyTo4();
+    roomApi(history);
+    renderApp("/rooms/10");
+    await screen.findByText("the reply");
+    const socket = await socketReady();
+    await settle();
+
+    const v2 = msg(4, { text: "v2", edited_at: FRAME_EDIT });
+    act(() => socket.serverSend({ type: "message_updated", message: v2 }));
+    await waitFor(() =>
+      expect(within(item("the reply")).getByLabelText("Quoted message from bob")).toHaveTextContent("v2"),
+    );
+
+    // Edited again while the socket was down: that frame is lost; the server's reply quotes "v3".
+    history.messages = history.messages.map((m) =>
+      m.id === 4
+        ? msg(4, { text: "v3", edited_at: "2026-12-10T12:45:00Z" })
+        : m.id === 50
+          ? { ...m, reply_to: quoteOf4("v3") }
+          : m,
+    );
+    readyAgain(socket);
+    await waitFor(() =>
+      expect(within(item("the reply")).getByLabelText("Quoted message from bob")).toHaveTextContent("v3"),
+    );
+    await settle();
+    expect(within(item("the reply")).getByLabelText("Quoted message from bob")).not.toHaveTextContent("v2");
+  });
+
+  it("2.5.3: a quoted message deleted while offline loses its quote even if the reply was edited live", async () => {
+    const history = withReplyTo4();
+    roomApi(history);
+    renderApp("/rooms/10");
+    await screen.findByText("the reply");
+    const socket = await socketReady();
+    await settle();
+
+    const edited = msg(50, { text: "the reply, edited", reply_to: quoteOf4("message 4"), edited_at: FRAME_EDIT });
+    act(() => socket.serverSend({ type: "message_updated", message: edited }));
+    await screen.findByText("the reply, edited");
+
+    // Message 4 deleted while the socket was down: the server's reply no longer quotes it.
+    history.messages = history.messages
+      .filter((m) => m.id !== 4)
+      .map((m) => (m.id === 50 ? { ...edited, reply_to: null } : m));
+    readyAgain(socket);
+    await waitFor(() =>
+      expect(within(item("the reply, edited")).queryByLabelText(/Quoted message/)).not.toBeInTheDocument(),
+    );
+    await settle();
+    expect(screen.queryByText("message 4")).not.toBeInTheDocument();
+  });
+});

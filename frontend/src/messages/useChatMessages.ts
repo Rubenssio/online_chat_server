@@ -69,8 +69,8 @@ function freshen(
     if (quoted === undefined) return m;
     if (deletedIds.has(quoted)) return { ...m, reply_to: null };
     // A quoted message on the same pages was fetched with the reply, so its chosen copy is the right one.
-    // Otherwise the remembered edit: at least as new as the quote unless a frame was missed, and then a
-    // reconnect reload follows anyway.
+    // Otherwise the remembered edit: the newest seen since the last reload started, and no frame is lost while
+    // the socket stays up, so it is at least as new as the quote.
     const original = byId.get(quoted) ?? editedCopies.get(quoted);
     return original ? { ...m, reply_to: quoteOf(original) } : m;
   });
@@ -131,7 +131,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
   // Ids deleted (by frame) while this chat is open. A page requested before a deletion may still contain the
   // message; ids are never reused, so filtering every page by this set keeps it gone.
   const deletedIds = useRef(new Set<number>());
-  // The newest copy of every message edited (by frame or by the reader) while this chat is open. A page
+  // The newest copy of every message edited (by frame or by the reader) since the last reload started. A page
   // requested before an edit still has the older copy; `freshen` keeps the newer one, so the edit is not undone.
   const editedCopies = useRef(new Map<number, Message>());
 
@@ -151,6 +151,9 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
     async (keepFrom: number | null) => {
       generation.current += 1;
       const seq = ++reloadSeq.current;
+      // The server's answer includes every edit made before this point, also those whose frames were lost while
+      // the socket was down; a remembered copy could be older than that. Edits from now on are remembered again.
+      editedCopies.current.clear();
       try {
         const fetched: Message[] = [];
         let page = await messagesApi.page(target, undefined, PAGE_SIZE);
