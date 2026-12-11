@@ -23,6 +23,8 @@ The why and the gotchas.
   `http://web/` on the compose network; see the Commands section in the root CLAUDE.md.
 - `src/test/setup.ts` installs `FakeWebSocket` (`src/test/fakeWebSocket.ts`) globally, so no test opens a
   real socket. Drive it with `FakeWebSocket.latest().serverSend(...)` / `serverClose(code)` inside `act`.
+- To test a reconnect in a real browser, route the socket with Playwright's `page.routeWebSocket` (close it, refuse
+  new ones, then let them through); see `e2e/s02c-reconnect.mjs`. The send limit is 120 messages a minute.
 - The CSP has no `'unsafe-eval'`, so Playwright's `page.waitForFunction` fails against the real app. In
   e2e scripts poll with `page.evaluate` from Node instead.
 - Server pushes about rooms are refetch hints. Listen with `useRealtime().subscribe(listener)` and refetch
