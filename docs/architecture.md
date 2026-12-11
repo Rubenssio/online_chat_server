@@ -185,6 +185,15 @@ request fails on a foreign key. Lock order everywhere is room rows, then pair lo
 Message inserts map foreign-key errors by constraint name (`messages_reply_to_id_fkey` means the reply target
 went; `messages_author_id_fkey` means the author's own account went in another tab).
 
+## Frontend shell and accessibility (M09)
+
+`App` renders the top menu, a skip link and one `main`; pages are lazy-loaded inside a `Suspense` and a
+`PageErrorBoundary` (a page file missing after a release offers a reload). Signed-in pages use `ChatLayout`:
+page in the centre, rooms/contacts/members on the right (collapsible on wide screens, stacked below on narrow
+ones, breakpoint 900 px). Each page sets `document.title` (`usePageTitle`) and has one `h1`. Focus rings come
+from the MUI theme in `main.tsx`. The accessible names that tests rely on are listed in `docs/ui-contract.md`;
+`frontend/e2e/m09-ui.mjs` checks them and runs axe-core on every screen.
+
 ## Authentication (ADR 0002)
 
 - Cookie `chat_session`: 256-bit random token, `HttpOnly`, `SameSite=Lax`, `Secure` when `COOKIE_SECURE`.
