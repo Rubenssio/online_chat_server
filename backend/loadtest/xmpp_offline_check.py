@@ -26,6 +26,7 @@ import logging
 import secrets
 
 from slixmpp import JID
+from slixmpp.stanza import Message
 
 from app.config import get_settings
 from app.db import get_engine
@@ -45,12 +46,26 @@ from loadtest.xmpp_check import (
 # A signed-out client's session must be gone on its server before a message for it is sent, or the message
 # would go to the closing session instead of offline storage.
 SETTLE_S = 1.0
+DELAY = "{urn:xmpp:delay}delay"  # XEP-0203 stamp that Prosody adds to messages it stored offline
 
 
-async def sign_in(jid: str, password: str, host: str, wait_s: float) -> Client:
+def track_stored(client: Client) -> set[str]:
+    """Bodies of messages that arrive with a delay stamp, that is, out of offline storage."""
+    stored: set[str] = set()
+
+    def on_message(msg: Message) -> None:
+        if msg.xml.find(DELAY) is not None:
+            stored.add(str(msg["body"]))
+
+    client.xmpp.add_event_handler("message", on_message)
+    return stored
+
+
+async def sign_in(jid: str, password: str, host: str, wait_s: float) -> tuple[Client, set[str]]:
     client = make_client(jid, password)
+    stored = track_stored(client)  # before connecting: stored messages follow the initial presence at once
     await connect_all([client], host, wait_s)
-    return client
+    return client, stored
 
 
 async def sign_out(client: Client) -> None:
@@ -61,7 +76,7 @@ async def sign_out(client: Client) -> None:
 async def remove_b_account(jid: str, password: str, host: str, opened: list[Client]) -> None:
     """Cancel the B registration from a fresh session (the run's own B client may be signed out)."""
     try:
-        client = await sign_in(jid, password, host, 10)
+        client, _ = await sign_in(jid, password, host, 10)
     except CheckError:
         return  # never registered, or B is down: nothing to remove here
     opened.append(client)
@@ -101,31 +116,34 @@ async def run(args: argparse.Namespace) -> bool:
         a.xmpp.send_message(mto=JID(jid_b), mbody=body_ab, mtype="chat")
         await asyncio.sleep(SETTLE_S)  # let it cross to B before A's user leaves too
         await sign_out(a)
-        b = await sign_in(jid_b, password, args.host_b, t)
+        b, stored_b = await sign_in(jid_b, password, args.host_b, t)
         opened.append(b)
         passed &= report(
-            "A -> B: message to a signed-out user arrives on the next sign-in",
-            await wait_until(lambda: body_ab in b.received, t),
+            "A -> B: message to a signed-out user arrives from offline storage on the next sign-in",
+            await wait_until(lambda: body_ab in stored_b, t),
         )
 
         # B -> A while A is signed out (the backend answers that the chat account exists).
         body_ba = f"offline-b2a {secrets.token_hex(4)}"
         b.xmpp.send_message(mto=JID(jid_a), mbody=body_ba, mtype="chat")
         await asyncio.sleep(SETTLE_S)
-        a = await sign_in(jid_a, password, args.host_a, t)
+        a, stored_a = await sign_in(jid_a, password, args.host_a, t)
         opened.append(a)
         passed &= report(
-            "B -> A: message to a signed-out chat user arrives on the next sign-in",
-            await wait_until(lambda: body_ba in a.received, t),
+            "B -> A: message to a signed-out chat user arrives from offline storage on the next sign-in",
+            await wait_until(lambda: body_ba in stored_a, t),
         )
 
-        # B -> a name on A without a chat account: bounced to the sender.
+        # B -> a name on A without a chat account: bounced to the sender. Any other error (a broken link, say)
+        # must not count, so the condition is checked too.
         seen = watch(b)
         ghost = make_client(f"xmpp_nobody_{run_id}@{args.domain_a}", password)  # never connected
         ghost_id = send(b, ghost, "to-nobody")
-        bounced = await wait_until(lambda: ghost_id in seen.errors, t)
+        await wait_until(lambda: ghost_id in seen.errors, t)
+        condition = seen.errors.get(ghost_id)
         passed &= report(
-            f"B -> unknown name on A: sender gets an error ({seen.errors.get(ghost_id)})", bounced
+            f"B -> unknown name on A: sender gets service-unavailable (got {condition})",
+            condition == "service-unavailable",
         )
     finally:
         if not args.keep:

@@ -106,3 +106,8 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S02f] Height changes above the list without a message change (error alert after a failed older-page load) and
   a height-only window resize at the bottom are not corrected (pre-existing) (source: PR #32).
 - [S02f] No unit test of the image-resize path (jsdom has no `ResizeObserver`; would need a stub) (source: PR #32).
+- [S02g] Each offline check run signs in `xmpp_a_1` twice; the ban and federation checks use the same name. Several
+  local re-runs within 15 minutes can hit the per-name sign-in limit (20) and fail as "authentication failed".
+  CI is unaffected (source: PR #33).
+- [S02g] Server B keeps accounts left by interrupted federation check runs (`xmpp_b_<run>_N`); nothing removes old
+  ones by name pattern (source: PR #33).
