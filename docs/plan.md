@@ -77,6 +77,8 @@ Requirement IDs refer to `docs/requirements.md`.
     edit time is read from the clock after the row lock, not the transaction start, so the client's "newer copy"
     rule (S02d) always keeps the text the server kept.
     Done 2026-12-11: PR #31; 1019 backend tests (the new one fails on the old code), review MERGE.
-  - [ ] S02f The view stays still while a reader is scrolled up (4.2; follow-up from PR #29): when a message above
+  - [x] S02f The view stays still while a reader is scrolled up (4.2; follow-up from PR #29): when a message above
     the visible area is edited or deleted (live or by a reconnect reload), the first visible message keeps its
     place on screen instead of moving.
+    Done 2026-12-11: PR #32; Vitest 155/155 (new test fails on the old code), new e2e `s02f-anchor` (fails on the
+    old code, moved 264 px), m04/m06/m07/m09/s02c pass, review MERGE.

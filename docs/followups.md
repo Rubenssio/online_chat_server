@@ -84,7 +84,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S02c] (done in S02d, by `edited_at`) A `message_updated` frame that arrives after its page was fetched by a reconnect reload is overwritten by
   the older copy (pre-existing; the multi-page reload makes the window longer). Fix: remember ids edited by frame
   during a reload and keep the newer copy (source: PR #29).
-- [S02c] Edits and deletions above the visible area (live or applied by a reload) still move the view; anchoring
+- [S02c] (done in S02f) Edits and deletions above the visible area (live or applied by a reload) still move the view; anchoring
   the scroll to the first visible message would fix it (source: PR #29).
 - [S02c] A replaced reload stops between pages but its request in flight is not aborted (the API client has no
   signal parameter). After a backend restart about 300 clients reload at once, each open chat up to 20 pages;
@@ -99,3 +99,10 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   the server overwrote. Use `clock_timestamp()` after the lock (source: PR #30).
 - [S02e] The concurrent-edit test runs the slow edit through `get_message`/`apply_edit` directly, not the
   HTTP endpoint; the dialog edit path shares that code but has no such test (source: PR #31).
+- [S02f] A lazy image above the view that loads in the same frame as a scroll event is measured by `onScroll`
+  before the resize observer runs, so that growth is not corrected (not a regression: images were never
+  corrected before). Restoring in `onScroll` instead would cancel the reader's own scroll in that frame
+  (source: PR #32).
+- [S02f] Height changes above the list without a message change (error alert after a failed older-page load) and
+  a height-only window resize at the bottom are not corrected (pre-existing) (source: PR #32).
+- [S02f] No unit test of the image-resize path (jsdom has no `ResizeObserver`; would need a stub) (source: PR #32).

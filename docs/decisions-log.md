@@ -506,3 +506,15 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   then the first locks and commits. Written directly (an internal ordering test, not an acceptance test, so no
   test-writer).
 - [routine] PR #31: review round 1 MERGE; the comment wording point fixed before merge, the rest in followups.
+
+## 2026-12-11 S02f Reader's place kept while scrolled up
+- [routine] Sixth S02 pick: the PR #29 follow-up that edits and deletions above the visible area moved the view of
+  a reader scrolled up (4.2). Contained in `ChatView`, no contract change.
+- [routine] Own anchoring (offsets of the first five visible messages, restored after every list change and on
+  list resize) rather than browser `overflow-anchor`: the component already sets `scrollTop` itself, Safari's
+  support is uneven, and one rule now also covers older pages being prepended (the old special case is gone).
+  Five, not one, so a deleted anchor falls back to the next visible message.
+- [routine] Binary search for the first visible message: about 15 layout reads per scroll with 1000 messages.
+- [routine] e2e `s02f-anchor.mjs` by the test-writer (real layout is needed; jsdom has none), runs only when named;
+  plus one unit test with a faked 100 px layout.
+- [routine] PR #32: review round 1 MERGE; one comment added, the rest in `docs/followups.md`.
