@@ -52,6 +52,7 @@ Requirement IDs refer to `docs/requirements.md`.
   - [x] S01a Prosody servers A (chat accounts) and B (peer) in compose, federation, 50+50 load check (PR #25).
   - [x] S01b Web UI: Jabber connect info for users; admin screens for connections and federation traffic.
 - [ ] S02 Improvements chosen by the builder. List each one here before starting it.
-  - [ ] S02a Web user bans (2.3.5) apply over Jabber: Prosody asks the backend before passing a stanza between
+  - [x] S02a Web user bans (2.3.5) apply over Jabber: Prosody asks the backend before passing a stanza between
     two chat accounts and refuses it when either has banned the other; a new ban removes the pair from each
     other's Jabber contact list. Closes the S01 follow-up "a banned user can still message over Jabber".
+    Done 2026-12-11: PR #27; 1018 backend tests, live `xmpp_ban_check` PASS, federation 50+50 unchanged (p95 0.53 s).

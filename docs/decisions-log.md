@@ -433,3 +433,25 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] `xmpp_check --hold N` keeps the clients connected, so the dashboard has live rows (used by the e2e run).
 - [routine] e2e `s01-jabber.mjs` is named outside the `m*` pattern, so `run-all.sh` without arguments still runs
   only the v1 scenarios. It signs in as `admin` (registers it on a fresh database).
+
+## 2026-12-11 S02a Web user bans over Jabber
+- [routine] S02 is open-ended ("improvements chosen by the builder"); split into sub-items listed in the plan before
+  starting each. First pick: the S01 follow-up that a banned user could still message over Jabber, because it
+  breaks requirement 2.3.5 ("cannot contact ... in any way").
+- [would-have-asked] Bans apply over XMPP; friendship (2.3.6) does not. Jabber's own subscription approval plays
+  the friendship role; requiring web friendship on top would be a second approval step Jabber clients cannot
+  show. ADR 0006 amended.
+- [would-have-asked] Pull per stanza (`POST /internal/xmpp/may-contact`, new internal endpoint) rather than a ban
+  list pushed into Prosody or a short cache: always current, no resync logic. Fails closed when the backend
+  cannot be asked within 5 s. Cost (one call per local-to-local stanza) is logged as a follow-up, unmeasured.
+- [would-have-asked] Refused stanzas: `service-unavailable` for messages and iqs (does not say "banned", though
+  the web UI shows the frozen dialog anyway), other presence dropped; ending presence passes as a bare copy
+  without text, errors and iq results dropped (review round 1 found text leaking through those).
+- [routine] A web ban also removes the pair from each other's Jabber roster (`POST :5280/chat_admin/ban`, best
+  effort, fire and forget like `end_user`). `XmppAdmin.ban` lowercases names, as `end_user` does (test-writer
+  question; one test rewritten as a unit test of the class).
+- [routine] Prosody's `net.http` has no request timeout; both modules now race the request against a timer
+  (5 s ban check, 10 s sign-in).
+- [routine] Live check `loadtest/xmpp_ban_check.py` (3 Jabber clients, ban through the web API); CI runs it.
+  Its clients must fetch their roster first, or Prosody sends them no roster pushes.
+- [routine] PR #27: review round 1 FIX (one blocking leak), round 2 MERGE. Non-blocking points in `docs/followups.md`.
