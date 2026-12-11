@@ -388,3 +388,26 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   the room and the membership in two statements, so without a lock a room deletion committing in between gave
   `403 not_a_member` instead of `404 room_not_found`. The unlocked path now reads both in one statement.
 
+
+## 2026-12-11 S01 Jabber (XMPP), part a: servers, accounts, federation
+- [would-have-asked] Approach (ADR 0006): Prosody 13 from Debian trixie in our own image, our Lua modules for
+  sign-in with chat accounts (`mod_auth_chat`) and admin status (`mod_chat_admin`). Options rejected: an XMPP
+  server written on slixmpp; ejabberd; the Docker Hub `prosody/prosody` image (still 0.11).
+- [would-have-asked] The Jabber account is the chat account (one password, argon2 only, per-username limit of
+  20 sign-in checks per 15 minutes). Jabber chats are not bridged into web dialogs, and web friendships and
+  bans do not apply over XMPP. A bridge would be a separate stretch item.
+- [would-have-asked] Site admins for the Jabber admin screens: `SITE_ADMINS` usernames, dev default `admin`.
+  Accepted risk in dev: whoever registers `admin` first is the site admin; hosting must set it.
+- [would-have-asked] Federation peer `xmpp-peer` (chat-b.test, own accounts, in-band registration) runs in the
+  default `docker compose up`, with no published ports. Only A's client port 5222 is published on the host.
+- [would-have-asked] Internal sign-in endpoint outside `/api` (nginx answers 405 itself, checked) plus a shared
+  secret with a dev default in compose. New runtime dependency: httpx (was a dev dependency); dev: slixmpp.
+- [routine] No lua-unbound in the image: its DNSSEC validation answered NXDOMAIN for Docker's aliases under
+  `.test`, so s2s never connected. Prosody's built-in resolver works.
+- [routine] Prosody config: settings are not readable back inside the config file, so the module list is
+  built in a local first (registration on B silently stayed off before).
+- [routine] Test-writer wrote 35 acceptance tests from the contract before running the implementation; all
+  passed with the full suite (986 tests).
+- [routine] Federation load check: 50+50 clients, 500 messages, p95 about 0.55 s, PASS. One warm-up message each
+  way first: opening the s2s link takes about 2 s once, which would make the 3 s check flaky on slow CI. CI runs
+  it with 10+10.

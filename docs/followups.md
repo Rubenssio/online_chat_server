@@ -40,3 +40,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [post-1.0] Vitest: one run in nine failed one test right after a checkout (not reproduced, test unknown); likely a
   first lazy-page import slower than the 3 s `findBy*` wait. Watch CI; preload pages in `setup.ts` if it recurs
   (source: PR #20 round 2).
+- [S01] Jabber sessions are not ended by web sign-out of all sessions, password change or account deletion;
+  the next Jabber sign-in fails. Could kick them through a `mod_chat_admin` endpoint (source: ADR 0006).
+- [S01] Jabber conversations are not bridged into web dialogs and rooms; web friendships and user bans do not
+  govern XMPP (source: ADR 0006).
