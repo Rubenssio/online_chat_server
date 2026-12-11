@@ -68,6 +68,8 @@ class Limit:
 
 # Per account and per user (docs/api.md, M10). Generous for people, a brake for scripts.
 LOGIN_PER_EMAIL = Limit("login_email", 20, 15 * 60)
+# Jabber sign-in checks from Prosody, per lowercased username (S01).
+XMPP_LOGIN = Limit("xmpp_login", 20, 15 * 60)
 # Messages and attachments, rooms and dialogs together.
 SEND = Limit("send", 120, 60)
 CREATE_ROOM = Limit("create_room", 10, 60)
