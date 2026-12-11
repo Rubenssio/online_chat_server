@@ -36,7 +36,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF"]
 "tests/**" = ["S101"]
 
 [tool.pyright]
-include = ["app", "tests", "alembic"]
+include = ["app", "tests", "alembic", "loadtest"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 venvPath = "."
