@@ -352,3 +352,35 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   missing tests). Round 2 MERGE; fixed its layout-remount finding (the boundary resets on navigation instead
   of being keyed by path). A one-off Vitest failure went to `docs/followups.md`.
 - [routine] Released v0.10.0: PR #21 dev -> main, tag on the merge commit 2eba250.
+
+## 2026-12-11 M10 Hardening and release
+- [would-have-asked] Security review: an independent read of backend, nginx and compose found no high or medium
+  issues. Fixed: reset tokens in the nginx access log (log format without query string and `Referer`); older
+  reset tokens usable after a newer reset or a password change (now voided); no limits on creating content.
+  Kept as decided in M01: a password change keeps other sessions (2.2.4 says they stay valid until signed out
+  on the sessions screen or expired); the user can end them there.
+- [would-have-asked] Per-user and per-account rate limits (`docs/api.md` M10): sign in 20 per 15 min per email
+  on top of the per-IP limit; sends and uploads 120 per minute per user (rooms and dialogs together); room
+  creation 10, friend requests 30, invitations 30 per minute per user. Accepted risk: anyone who knows an email
+  can block sign-in for that account for up to 15 minutes. Option rejected: counting only failed sign-ins
+  (the same lockout, plus a second code path).
+- [would-have-asked] At most 50 WebSockets per user (4429 beyond that); every socket re-checks its session every
+  5 minutes (first check at a random 50-100 % of that) and closes with 4401 when it expired or is gone. Expiry
+  still counts only HTTP use and the handshake, as in M01; an open tab makes HTTP requests when it is used.
+- [would-have-asked] `/api/docs` and `/api/openapi.json` are off unless `API_DOCS=true`; `docs/api.md` is the
+  contract.
+- [routine] Load check `backend/loadtest/load_check.py` seeds the database directly (registration is rate
+  limited per IP) and measures through nginx: PASS with large margins (`docs/load-check.md`). Option rejected:
+  a rate-limit bypass setting for load tests.
+- [routine] Follow-ups done: `StaleDataError` on a session deleted mid-request, register conflicts by constraint
+  name, indexes on `banned_by_id`/`invited_by_id`, CI actions pinned by SHA on Node 24 releases, README note on
+  the absolute paths in CLAUDE.md. The rest are small race windows and tidy-ups, marked `[post-1.0]`.
+- [routine] Traceability audit: added rows for 1, 3.1, 5 and 6; a script checked that every cited test file and
+  test name exists.
+- [routine] Test-writer wrote 35 acceptance tests from the contract; all passed. One older test (51 rooms by one
+  user) and the m04 e2e seeding (130 messages by one user) were changed to spread the work over several users.
+- [routine] Review of PR #22: round 1 FIX FIRST (login email unbounded, so a rate-limit key could be megabytes);
+  fixed with a 320-character bound, plus per-key pruning windows and a random first re-check. Round 2 MERGE.
+- [routine] Clean clone check: `git clone` of `dev` into a temp directory, `docker compose up` under a separate
+  project name with no `.env`: healthy, sign-in page shown, e2e m01 passes. Project removed afterwards.
+
