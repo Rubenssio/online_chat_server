@@ -12,9 +12,9 @@ browser ── http://localhost:3080 ──> web (nginx)
 backend ──> db:5432 (PostgreSQL, not published to the host)
 backend ──> mailpit:1025 (SMTP, dev only; UI on 127.0.0.1:8025)
 backend ──> /data/uploads (named volume `uploads`, attachments)
-Jabber client ── localhost:5222 ──> xmpp (Prosody, chat-a.test) ──> backend:8000/internal/xmpp (sign-in)
+Jabber client ── localhost:5222 ──> xmpp (Prosody, chat-a.test) ──> backend:8000/internal/xmpp (sign-in, ban check)
 xmpp <── s2s 5269, compose network ──> xmpp-peer (Prosody, chat-b.test, own accounts)
-backend ──> xmpp:5280/chat_admin/status (admin screens)
+backend ──> xmpp:5280/chat_admin/* (admin screens; end sessions; drop contacts after a ban)
 ```
 
 One origin for UI, API and WebSocket (ADR 0003), so cookies are first-party and there is no CORS.
@@ -268,7 +268,7 @@ sockets on one process with every message delivered in under 0.1 s.
 
 ## Jabber / XMPP (S01, branch `next`)
 
-ADR 0006 and `docs/xmpp.md`. Prosody does the protocol; we add two Lua modules in `xmpp/modules/`:
+ADR 0006 and `docs/xmpp.md`. Prosody does the protocol; we add three Lua modules in `xmpp/modules/`:
 - `mod_auth_chat`: Prosody's auth provider. SASL PLAIN (over required TLS), password checked by
   `POST /internal/xmpp/auth` on the backend (`app/api/xmpp.py`, router `internal`, outside `/api`, shared
   secret). It waits for the answer with `util.async`, so it only works inside Prosody's session threads,
@@ -276,4 +276,12 @@ ADR 0006 and `docs/xmpp.md`. Prosody does the protocol; we add two Lua modules i
 - `mod_chat_admin`: `GET :5280/chat_admin/status`. It lists client sessions (`prosody.full_sessions`) and
   s2s sessions, and counts stanzas, messages and bytes per peer domain with session filters added when
   an s2s connection is established.
+  It also serves `POST /chat_admin/end-user` and, since S02a, `POST /chat_admin/ban`: after a web user ban
+  it removes the two users from each other's Jabber contacts.
+- `mod_chat_policy` (S02a, server A only): a `pre-stanza` hook. Before a stanza from a local client reaches
+  another local user, it asks `POST /internal/xmpp/may-contact`, and refuses it (error
+  `service-unavailable`, presence dropped) when either user has banned the other, or when the backend
+  cannot be asked (fail closed). Stanzas that only end or answer something (unavailable, unsubscribe,
+  unsubscribed, iq result/error, errors) always pass. Cost: one backend call per such stanza, including
+  each presence broadcast to a local contact; stanzas to and from other servers are not checked.
 The backend's `app/xmpp.py` fetches that status for `GET /api/admin/xmpp/status` (site admins only).

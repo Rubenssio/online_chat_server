@@ -37,8 +37,17 @@ component libraries (slixmpp), but no maintained XMPP *server*. The note in the 
 - **Scope (support level):** RFC 6120/6121 messaging and presence, rosters, offline messages, carbons,
   blocking, vCard, PEP, stream management, client state indication, server-to-server federation. Jabber
   conversations are Prosody's own. They are **not** bridged into the web chat's dialogs and rooms, and
-  web friendship and user bans (2.3.5, 2.3.6) do not govern XMPP; Jabber users manage subscriptions and
-  blocking (XEP-0191) in their client. A bridge is a possible later stretch item.
+  web friendship (2.3.6) does not govern XMPP; Jabber users manage subscriptions and blocking (XEP-0191)
+  in their client. A bridge is a possible later stretch item.
+- **User bans (amended in S02a):** web user bans (2.3.5, "cannot contact in any way") do apply over XMPP
+  between two chat accounts. Our module `mod_chat_policy` asks the backend
+  (`POST /internal/xmpp/may-contact`) before passing a stanza from a client to another local user and
+  refuses it when either has banned the other; it fails closed when the backend cannot be asked. A new
+  ban also removes the two from each other's Jabber contacts (`POST :5280/chat_admin/ban`, best effort).
+  Options rejected: pushing the ban list into Prosody's memory (faster, but a missed push leaves a ban
+  unenforced until a resync); a short answer cache (a new ban would take effect late). Friendship is not
+  required over XMPP: Jabber's own subscription approval plays that role, and requiring web friendship on
+  top would be a second approval step that Jabber clients cannot show (logged as would-have-asked).
 
 ## Consequences
 - Two more small containers in `docker compose up`. Prosody keeps rosters and offline messages in the
