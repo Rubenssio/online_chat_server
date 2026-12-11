@@ -9,6 +9,7 @@ local hashes = require "util.hashes";
 local json = require "util.json";
 local jid_split = require "util.jid".split;
 local nodeprep = require "util.encodings".stringprep.nodeprep;
+local rostermanager = require "core.rostermanager";
 local storagemanager = require "core.storagemanager";
 
 local secret = module:get_option_string("chat_internal_secret");
@@ -212,10 +213,45 @@ local function end_user(event)
 	return 204;
 end
 
+-- Remove `contact` from `username`'s contact list, including a pending subscription request from them.
+local function drop_contact(username, contact)
+	local roster = rostermanager.load_roster(username, host);
+	if not roster then return; end
+	local jid = contact .. "@" .. host;
+	local metadata = roster[false];
+	local pending = metadata and metadata.pending and metadata.pending[jid];
+	if not roster[jid] and not pending then return; end
+	roster[jid] = nil;
+	if pending then metadata.pending[jid] = nil; end
+	rostermanager.save_roster(username, host, roster, jid);
+	rostermanager.roster_push(username, host, jid);
+end
+
+-- POST /chat_admin/ban {"a": str, "b": str}: the backend calls it after a web chat user ban (S02a). The ban
+-- ends the friendship (2.3.5), so each user is removed from the other's Jabber contact list. Stanzas between
+-- the two are refused by mod_chat_policy from then on, whatever the contact lists say.
+local function ban(event)
+	local request = event.request;
+	if not authorized(request) then
+		return 403;
+	end
+	local body = json.decode(request.body or "");
+	local a = type(body) == "table" and type(body.a) == "string" and nodeprep(body.a) or nil;
+	local b = type(body) == "table" and type(body.b) == "string" and nodeprep(body.b) or nil;
+	if not a or not b or a == b then
+		return 400;
+	end
+	drop_contact(a, b);
+	drop_contact(b, a);
+	module:log("info", "removed %s@%s and %s@%s from each other's contacts after a chat ban", a, host, b, host);
+	return 204;
+end
+
 module:provides("http", {
 	default_path = "/chat_admin";
 	route = {
 		["GET /status"] = status;
 		["POST /end-user"] = end_user;
+		["POST /ban"] = ban;
 	};
 });
