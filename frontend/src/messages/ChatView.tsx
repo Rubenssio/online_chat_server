@@ -116,7 +116,8 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
     stickOnce.current = false;
   }, [messages]);
 
-  // Images load late and change heights without a render; keep the place then too.
+  // Images load late and change heights without a render; keep the place then too. Empty deps are safe only
+  // because keepPlace reads refs alone; give it state and this observer would call a stale copy.
   useEffect(() => {
     const items = list.current;
     if (!items || typeof ResizeObserver === "undefined") return;
