@@ -47,6 +47,13 @@ services:
       DEV_MAILBOX_URL: ${DEV_MAILBOX_URL-http://localhost:8025}
       PRESENCE_AFK_SECONDS: ${PRESENCE_AFK_SECONDS:-60}
       UPLOAD_DIR: /data/uploads
+      # Jabber (ADR 0006): the XMPP domain, the secret Prosody uses for sign-in checks, and site admins.
+      XMPP_DOMAIN: ${XMPP_DOMAIN:-chat-a.test}
+      XMPP_INTERNAL_SECRET: ${XMPP_INTERNAL_SECRET:-dev-xmpp-secret}
+      XMPP_ADMIN_URL: http://xmpp:5280
+      XMPP_CLIENT_HOST: ${XMPP_CLIENT_HOST:-localhost}
+      XMPP_CLIENT_PORT: ${XMPP_PORT:-5222}
+      SITE_ADMINS: ${SITE_ADMINS:-admin}
     volumes:
       # Attachments (requirement 3.4). Deleted only with `docker compose down -v`.
       - uploads:/data/uploads
@@ -72,6 +79,60 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Jabber server A (ADR 0006). Users sign in with their chat username and password; the JID is
+  # <username>@${XMPP_DOMAIN}. Only the client port is published; server-to-server traffic stays on the
+  # compose network. The alias makes the XMPP domain resolvable for federation.
+  xmpp:
+    build:
+      context: ./xmpp
+    environment:
+      XMPP_DOMAIN: ${XMPP_DOMAIN:-chat-a.test}
+      XMPP_AUTH: chat
+      XMPP_AUTH_URL: http://backend:8000/internal/xmpp
+      XMPP_INTERNAL_SECRET: ${XMPP_INTERNAL_SECRET:-dev-xmpp-secret}
+      XMPP_S2S_SECURE_AUTH: ${XMPP_S2S_SECURE_AUTH:-false}
+    ports:
+      - "${XMPP_PORT:-5222}:5222"
+    networks:
+      default:
+        aliases:
+          - ${XMPP_DOMAIN:-chat-a.test}
+    volumes:
+      - xmpp-data:/var/lib/prosody
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "prosodyctl", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Jabber server B: a second, federated server with its own accounts (requirement 6, federation).
+  # Nothing is published; tests and the federation load check register accounts here in-band.
+  xmpp-peer:
+    build:
+      context: ./xmpp
+    environment:
+      XMPP_DOMAIN: ${XMPP_PEER_DOMAIN:-chat-b.test}
+      XMPP_AUTH: internal
+      XMPP_REGISTRATION: "true"
+      XMPP_INTERNAL_SECRET: ${XMPP_INTERNAL_SECRET:-dev-xmpp-secret}
+      XMPP_S2S_SECURE_AUTH: ${XMPP_S2S_SECURE_AUTH:-false}
+    networks:
+      default:
+        aliases:
+          - ${XMPP_PEER_DOMAIN:-chat-b.test}
+    volumes:
+      - xmpp-peer-data:/var/lib/prosody
+    healthcheck:
+      test: ["CMD", "prosodyctl", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
   # Test runner, not started by `docker compose up`. See "Commands" in CLAUDE.md.
   backend-test:
     profiles: ["test"]
@@ -91,3 +152,5 @@ services:
 volumes:
   db-data:
   uploads:
+  xmpp-data:
+  xmpp-peer-data:
