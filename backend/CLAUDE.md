@@ -46,6 +46,9 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   invitations, room bans) must call `hold_users(db, ...)` after its room/pair lock and before the insert, and
   answer `404 user_not_found` when it returns False. Otherwise a concurrent account deletion turns the insert
   into a foreign-key 500. Lock order: room rows, pair lock, user rows.
+  Rows that refer to the caller and make them a member or owner (join, room creation) hold the caller's own
+  row the same way and answer `401 not_authenticated`; account deletion rereads the rooms after locking the
+  user row and starts over if the list grew (S02h).
 - Jabber (S01, ADR 0006): `/internal/xmpp/*` is for Prosody only. Keep it outside `/api` (nginx must not
   proxy it) and keep the secret check as a router dependency, so it runs before body validation.
   Prosody's JSON encoder writes an empty list as `{}`; normalize before validating its answers.
