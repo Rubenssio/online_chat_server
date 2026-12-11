@@ -94,6 +94,8 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S02d] A reload in flight when the socket drops can apply before the next `ready` and briefly show a quote from
   a remembered edit older than an edit made offline; the `ready` reload corrects it. Quotes carry no `edited_at`,
   so no cheap fix (source: PR #30 round 2).
-- [S02d] Two concurrent edits of one message (author in two tabs) can commit in the opposite order to their
+- [S02d] (done in S02e: `clock_timestamp()` after the lock) Two concurrent edits of one message (author in two tabs) can commit in the opposite order to their
   `edited_at` (`func.now()` is the transaction start, the row lock comes later); the client then keeps the text
   the server overwrote. Use `clock_timestamp()` after the lock (source: PR #30).
+- [S02e] The concurrent-edit test runs the slow edit through `get_message`/`apply_edit` directly, not the
+  HTTP endpoint; the dialog edit path shares that code but has no such test (source: PR #31).

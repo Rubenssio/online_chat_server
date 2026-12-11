@@ -496,3 +496,13 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   whose frames were lost offline). Quotes on fetched pages are refreshed from the same pages or remembered edits.
 - [routine] Backend `edited_at` ordering under concurrent edits left as a follow-up (rare; backend change).
 - [routine] PR #30: review round 1 FIX (one blocking), round 2 MERGE. Non-blocking points in `docs/followups.md`.
+
+## 2026-12-11 S02e Edit time taken after the row lock
+- [routine] Fifth S02 pick: the PR #30 follow-up that concurrent edits could carry `edited_at` in the opposite
+  order to their commits, so the S02d "newer copy" rule could show overwritten text (2.5.4). One-line backend fix.
+- [routine] `clock_timestamp()` read after `get_message` locks the row, rather than a version counter: no schema
+  or API change, and the lock already serializes edits of one message.
+- [routine] Deterministic test: a session fixes its transaction start, a second edit commits through the API,
+  then the first locks and commits. Written directly (an internal ordering test, not an acceptance test, so no
+  test-writer).
+- [routine] PR #31: review round 1 MERGE; the comment wording point fixed before merge, the rest in followups.

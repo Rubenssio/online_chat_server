@@ -73,6 +73,7 @@ Requirement IDs refer to `docs/requirements.md`.
     replies quoting a message deleted meanwhile drop the quote.
     Done 2026-12-11: PR #30; Vitest 154/154 (11 new, 8 fail on the old hook), e2e m04 and s02c pass,
     review FIX then MERGE.
-  - [ ] S02e Concurrent edits of one message get `edited_at` in commit order (2.5.4; follow-up from PR #30): the
+  - [x] S02e Concurrent edits of one message get `edited_at` in commit order (2.5.4; follow-up from PR #30): the
     edit time is read from the clock after the row lock, not the transaction start, so the client's "newer copy"
     rule (S02d) always keeps the text the server kept.
+    Done 2026-12-11: PR #31; 1019 backend tests (the new one fails on the old code), review MERGE.
