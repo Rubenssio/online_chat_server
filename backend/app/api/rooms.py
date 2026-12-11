@@ -241,7 +241,7 @@ async def load_room(
         ).one_or_none()
         if row is None:
             raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
-        room: Room = row[0]
+        room = row[0]
         member: RoomMember | None = row[1]
     if not room.is_public and member is None:
         invited = allow_invited and await _invitation_exists(db, room_id, me)
