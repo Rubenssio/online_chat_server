@@ -69,3 +69,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   banned pair while both are online. Offline messages stored before a ban are still delivered (source: PR #27).
 - [S02a] No automated test of fail-closed (backend down) or of iq results between a banned pair (source: PR #27).
 - [S02a] `ban_user` reads the target's username in an extra query; `hold_users` could return it (source: PR #27).
+- [S02a] A refused unsubscribe between a banned pair updates only the recipient's roster (the bare copy skips
+  outbound handling); matters only if `/chat_admin/ban` was missed. Sign-outs now wait on the backend per local
+  contact; where Prosody cannot wait, the stripped copy loses status text for non-banned contacts too. The 5 s
+  timer per check is never cancelled and a timed-out request is not aborted (cheap) (source: PR #27 round 2).

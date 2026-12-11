@@ -31,7 +31,7 @@ from each other's Jabber contact list. Lifting the ban lets them write again; re
 client. Users of other servers (chat-b.test) are not chat accounts, so web bans do not cover them; use your
 client's blocking for them. Limits: a sign-out between banned users still arrives, without its status text;
 messages stored offline before the ban are still delivered; PEP notifications (for example "now playing")
-are not checked, but stop with the removed contacts. If the backend is down, messages between chat accounts
+are not checked: those limited to contacts stop with the removed contacts, `open` ones do not. If the backend is down, messages between chat accounts
 on Jabber are refused (the ban check fails closed).
 
 ## Admin screens
