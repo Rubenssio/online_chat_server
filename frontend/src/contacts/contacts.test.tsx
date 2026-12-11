@@ -186,9 +186,9 @@ describe("room member list (2.3.2)", () => {
       },
     );
     renderApp("/rooms/10");
-    const add = await screen.findByRole("button", { name: "Add carol as a friend" });
-    expect(screen.queryByRole("button", { name: "Add bob as a friend" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add alice as a friend" })).not.toBeInTheDocument();
+    const add = await screen.findByRole("button", { name: "Add friend (carol)" });
+    expect(screen.queryByRole("button", { name: "Add friend (bob)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add friend (alice)" })).not.toBeInTheDocument();
     await userEvent.setup().click(add);
     expect(await screen.findByText("Friend request sent to carol.")).toBeInTheDocument();
     expect(JSON.parse(String(callInit(fetchMock, "POST /api/friend-requests")?.body))).toEqual({ username: "carol", text: "" });

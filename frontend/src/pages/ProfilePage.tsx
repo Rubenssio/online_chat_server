@@ -7,9 +7,12 @@ import type { User } from "../api/types";
 import { DeleteAccountDialog } from "../components/DeleteAccountDialog";
 import { FormPage } from "../components/FormPage";
 import { validatePassword } from "./validation";
+import { ChatLayout } from "../components/ChatLayout";
+import { usePageTitle } from "../components/usePageTitle";
 
 /** Account details (username is immutable, 2.1.2), password change (2.1.4) and account removal (2.1.5). */
 export function ProfilePage({ user }: { user: User }) {
+  usePageTitle("Profile");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -45,8 +48,8 @@ export function ProfilePage({ user }: { user: User }) {
   }
 
   return (
-    <>
-      <Paper sx={{ p: 3, maxWidth: 440, mx: "auto", mt: 4 }}>
+    <ChatLayout>
+      <Paper sx={{ p: 3, maxWidth: 440, mx: "auto" }}>
         <Typography variant="h5" component="h1" gutterBottom>
           Profile
         </Typography>
@@ -55,7 +58,7 @@ export function ProfilePage({ user }: { user: User }) {
         </Typography>
         <Typography>Email: {user.email}</Typography>
       </Paper>
-      <FormPage title="Change password" onSubmit={() => void submit()} error={error}>
+      <FormPage title="Change password" heading="h2" onSubmit={() => void submit()} error={error}>
         <Stack spacing={2}>
           {done && (
             <Alert severity="success" role="status">
@@ -104,6 +107,6 @@ export function ProfilePage({ user }: { user: User }) {
         </Button>
       </Paper>
       <DeleteAccountDialog open={deleting} onClose={() => setDeleting(false)} />
-    </>
+    </ChatLayout>
   );
 }

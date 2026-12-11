@@ -6,9 +6,11 @@ import { Alert, Button, Link, Stack, TextField } from "@mui/material";
 import { apiRequest, errorMessage } from "../api/client";
 import { FormPage } from "../components/FormPage";
 import { validatePassword } from "./validation";
+import { usePageTitle } from "../components/usePageTitle";
 
 /** Opened from the link in the reset mail: /reset-password?token=... */
 export function ResetPasswordPage() {
+  usePageTitle("Reset password");
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");

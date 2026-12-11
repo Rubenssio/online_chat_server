@@ -11,6 +11,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PresenceIndicator } from "../components/PresenceIndicator";
 import { useContacts } from "../contacts/ContactsContext";
 import { useRealtime } from "../realtime/RealtimeContext";
+import { usePageTitle } from "../components/usePageTitle";
 
 const MAX_REQUEST_TEXT = 500;
 
@@ -86,6 +87,7 @@ type Pending = { kind: "remove" | "ban"; user: UserRef };
 
 /** Contacts (2.3): add by username, answer requests, the friend list with presence, bans. */
 export function ContactsPage() {
+  usePageTitle("Contacts");
   const { friends, requests, bans, reload } = useContacts();
   const { statusOf } = useRealtime();
   const [error, setError] = useState<string | null>(null);

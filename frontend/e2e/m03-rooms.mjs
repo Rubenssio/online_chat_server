@@ -73,7 +73,7 @@ try {
   // 2.4.7/2.4.8 and 4.5: alice bans bob from the Manage Room modal; bob loses the room live.
   await alice.getByRole("button", { name: "Manage room" }).click();
   const manage = alice.getByRole("dialog", { name: /Manage room/ });
-  await manage.getByRole("button", { name: `Make ${bobName} admin` }).waitFor();
+  await manage.getByRole("button", { name: `Make admin (${bobName})` }).waitFor();
   await shot(alice, "manage-members");
   await manage.getByRole("button", { name: `Ban ${bobName}` }).click();
   await alice.getByRole("dialog", { name: `Ban ${bobName}?` }).getByRole("button", { name: "Ban" }).click();

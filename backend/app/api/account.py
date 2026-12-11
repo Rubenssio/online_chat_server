@@ -30,6 +30,7 @@ from app.models import (
     Friendship,
     Message,
     Room,
+    RoomBan,
     RoomInvitation,
     RoomMember,
     User,
@@ -86,6 +87,20 @@ async def delete_account(
         )
     )
     contacts = await _counterparts(db, me)
+    # Rooms whose ban list or invitations name the user (as the banned/invited one or as the admin who did
+    # it): their Banned users and Invitations tabs change too.
+    listed = set(
+        await db.scalars(
+            select(RoomBan.room_id)
+            .where(or_(RoomBan.user_id == me, RoomBan.banned_by_id == me))
+            .union(
+                select(RoomInvitation.room_id).where(
+                    or_(RoomInvitation.user_id == me, RoomInvitation.invited_by_id == me)
+                )
+            )
+        )
+    )
+    changed = sorted((listed | set(others)) - set(owned))
 
     # Everything else follows through ON DELETE CASCADE / SET NULL (see the models).
     await db.execute(delete(User).where(User.id == me))
@@ -99,7 +114,7 @@ async def delete_account(
     for room_id, members in owned_members.items():
         notify_room_removed(hub, [uid for uid in members if uid != me], room_id, "deleted")
     notify_invitations_changed(hub, invitees)
-    for room_id in others:
+    for room_id in changed:
         hub.notify(await member_ids(db, room_id), {"type": "room_changed", "room_id": room_id})
     contacts_changed(hub, *contacts)
 

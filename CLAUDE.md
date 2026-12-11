@@ -43,7 +43,9 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Build / run: `docker compose -f $C/compose.yaml build`, `... up -d --wait`, `... down` (add `-v` to wipe data).
 - Probe the running app: `docker run --rm --network online-chat-server_default curlimages/curl -s http://web/api/health`
 - Screenshot: `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/.local/shots:/out -w /tmp mcr.microsoft.com/playwright:v1.49.0-noble npx -y playwright@1.49.0 screenshot --wait-for-timeout 2000 http://web/ /out/x.png`
-- E2E scenario (stack must be up): `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/frontend/e2e:/e2e:ro -v $C/.local/shots:/out -w /tmp mcr.microsoft.com/playwright:v1.49.0-noble sh -c "cp /e2e/*.mjs /tmp/ && npm i --silent --no-audit --no-fund playwright@1.49.0 && node /tmp/m01-accounts.mjs"`
+- E2E suite (stack must be up; ~8 min, scenarios start 30 s apart because of the register rate limit):
+  `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/frontend/e2e:/e2e:ro -v $C/.local/shots:/out mcr.microsoft.com/playwright:v1.49.0-noble sh /e2e/run-all.sh`
+  Append scenario names (`m09-ui.mjs`) to run only those. `m09-ui.mjs` runs axe-core on every screen.
 - New migration: `docker compose -f $C/compose.yaml --profile test run --rm backend-test alembic revision --autogenerate -m "msg"`
 
 ## Environment gotchas

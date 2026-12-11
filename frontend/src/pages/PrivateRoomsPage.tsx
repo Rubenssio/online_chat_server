@@ -7,9 +7,11 @@ import { errorMessage } from "../api/client";
 import { roomsApi, type Invitation } from "../api/rooms";
 import { ChatLayout } from "../components/ChatLayout";
 import { useRooms } from "../rooms/RoomsContext";
+import { usePageTitle } from "../components/usePageTitle";
 
 /** Private rooms (2.4.4, 2.4.9): pending invitations to accept or decline, and the user's private rooms. */
 export function PrivateRoomsPage() {
+  usePageTitle("Private rooms");
   const navigate = useNavigate();
   const { rooms, invitations, reload } = useRooms();
   const [error, setError] = useState<string | null>(null);
