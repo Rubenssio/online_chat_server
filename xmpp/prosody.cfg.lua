@@ -22,6 +22,10 @@ local registration = auth == "internal" and getenv("XMPP_REGISTRATION") == "true
 if registration then
 	modules[#modules + 1] = "register"
 end
+if auth ~= "internal" then
+	-- Web chat user bans apply over Jabber between chat accounts (our module mod_chat_policy, S02a).
+	modules[#modules + 1] = "chat_policy"
+end
 modules_enabled = modules
 modules_disabled = { "s2s_bidi" }
 

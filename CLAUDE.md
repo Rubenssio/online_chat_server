@@ -49,7 +49,8 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - Load check (stack must be up; seeds and deletes its own data): `docker compose -f $C/compose.yaml --profile test run --rm backend-test python -m loadtest.load_check`
 - Jabber federation check (branch `next`, stack up; 50+50 clients, `--hold 60` keeps them for the dashboard):
   `docker compose -f $C/compose.yaml --profile test run --rm backend-test python -m loadtest.xmpp_check`.
-  Its UI e2e `s01-jabber.mjs` runs only when named.
+  Its UI e2e `s01-jabber.mjs` runs only when named. Ban check (S02a, stack up): same command with
+  `python -m loadtest.xmpp_ban_check`.
 - New migration: `docker compose -f $C/compose.yaml --profile test run --rm backend-test alembic revision --autogenerate -m "msg"`
 
 ## Environment gotchas

@@ -5,10 +5,13 @@ local async = require "util.async";
 local http = require "net.http";
 local json = require "util.json";
 local new_sasl = require "util.sasl".new;
+local promise = require "util.promise";
+local timer = require "util.timer";
 local storagemanager = require "core.storagemanager";
 
 local base_url = module:get_option_string("chat_auth_url");
 local secret = module:get_option_string("chat_internal_secret");
+local timeout = module:get_option_number("chat_auth_timeout", 10);
 local host = module.host;
 
 -- username -> { user_id = <chat account id> }: which chat account this name's Jabber data belongs to.
@@ -24,14 +27,19 @@ local function call(path, payload)
 		module:log("warn", "backend check outside an async context: %s", path);
 		return nil;
 	end
-	local response, err = async.wait_for(http.request(base_url .. path, {
+	local request = http.request(base_url .. path, {
 		method = "POST";
 		body = json.encode(payload);
 		headers = {
 			["Content-Type"] = "application/json";
 			["X-Internal-Secret"] = secret;
 		};
-	}));
+	});
+	-- net.http has no timeout of its own; a hung backend must not stall the session for ever.
+	local deadline = promise.new(function(_, reject)
+		timer.add_task(timeout, function() reject("timeout"); end);
+	end);
+	local response, err = async.wait_for(promise.race({ request, deadline }));
 	if not response then
 		module:log("error", "backend unreachable for %s: %s", path, tostring(err));
 		return nil;

@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.contacts import is_blocked
 from app.auth import Auth, verify_password
 from app.config import get_settings
 from app.db import get_session
@@ -83,6 +84,28 @@ async def xmpp_user_exists(body: UserExistsIn, db: Db) -> dict[str, Any]:
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user_not_found")
     return {}
+
+
+class MayContactIn(BaseModel):
+    sender: Name
+    recipient: Name
+
+
+class MayContactOut(BaseModel):
+    allowed: bool
+
+
+@internal.post("/may-contact")
+async def xmpp_may_contact(body: MayContactIn, db: Db) -> MayContactOut:
+    """May Prosody pass a stanza between two chat accounts? Not when either banned the other (2.3.5)."""
+    names = {body.sender.lower(), body.recipient.lower()}
+    if len(names) == 1:
+        return MayContactOut(allowed=True)
+    rows = await db.execute(select(User.id).where(func.lower(User.username).in_(names)))
+    ids = list(rows.scalars())
+    if len(ids) != 2:  # an unknown name: nobody to ban
+        return MayContactOut(allowed=True)
+    return MayContactOut(allowed=not await is_blocked(db, ids[0], ids[1]))
 
 
 router = APIRouter(tags=["xmpp"])

@@ -10,7 +10,7 @@ import unicodedata
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -282,7 +282,7 @@ async def list_bans(auth: Auth, db: Db) -> list[UserBanOut]:
 
 
 @router.post("/user-bans", status_code=status.HTTP_204_NO_CONTENT)
-async def ban_user(body: UserBanCreate, auth: Auth, db: Db, hub: Hub) -> None:
+async def ban_user(body: UserBanCreate, request: Request, auth: Auth, db: Db, hub: Hub) -> None:
     me = auth.user.id
     target_id = body.user_id
     if target_id == me:
@@ -294,8 +294,12 @@ async def ban_user(body: UserBanCreate, auth: Auth, db: Db, hub: Hub) -> None:
     # The friendship ends and nothing is pending either way (2.3.5). The dialog stays, frozen.
     await db.execute(delete(Friendship).where(_friendship_where(me, target_id)))
     await _delete_requests(db, me, target_id)
+    target_name = await db.scalar(select(User.username).where(User.id == target_id))
     await db.commit()
     contacts_changed(hub, me, target_id)
+    # The friendship ends over Jabber too (S02a); Prosody refuses their stanzas from now on in any case.
+    if target_name is not None:
+        request.app.state.xmpp_admin.ban(auth.user.username, target_name)
 
 
 @router.delete("/user-bans/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
