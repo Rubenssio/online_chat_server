@@ -39,18 +39,27 @@ class XmppAdmin:
         Best effort: when Prosody is down the sessions stay until they reconnect (the sign-in check then
         fails), and stale data is wiped at the next sign-in under that name (see `xmpp_auth`).
         """
-        task = asyncio.create_task(self._end_user(username, purge))
+        self._post_later("/end-user", {"username": username.lower(), "purge": purge}, "end Jabber sessions")
+
+    def ban(self, a: str, b: str) -> None:
+        """Remove two users from each other's Jabber contact list after a user ban (2.3.5). Fire and forget.
+
+        Best effort: if Prosody misses it, the contact entries stay, but Prosody still refuses every stanza
+        between the two (it asks `/internal/xmpp/may-contact`).
+        """
+        self._post_later("/ban", {"a": a.lower(), "b": b.lower()}, "remove banned Jabber contacts")
+
+    def _post_later(self, path: str, payload: dict[str, Any], what: str) -> None:
+        task = asyncio.create_task(self._post(path, payload, what))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _end_user(self, username: str, purge: bool) -> None:
+    async def _post(self, path: str, payload: dict[str, Any], what: str) -> None:
         try:
             async with httpx.AsyncClient(timeout=self._timeout) as http:
                 response = await http.post(
-                    self._base + "/end-user",
-                    json={"username": username.lower(), "purge": purge},
-                    headers={"X-Internal-Secret": self._secret},
+                    self._base + path, json=payload, headers={"X-Internal-Secret": self._secret}
                 )
             response.raise_for_status()
         except Exception as exc:  # best effort in a background task: log every failure, never raise
-            log.warning("could not end Jabber sessions: %s", type(exc).__name__)
+            log.warning("could not %s: %s", what, type(exc).__name__)

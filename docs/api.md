@@ -691,10 +691,11 @@ The backend also calls Prosody (`POST :5280/chat_admin/end-user {"username", "pu
 effort, after the commit): on account deletion it closes the user's Jabber sessions and deletes their Jabber
 data; after a password reset, which signs out every browser, it closes the Jabber sessions too. A password
 change keeps other sessions (as in M01), Jabber ones included.
-After a user ban is committed (`POST /api/user-bans`, S02a) it calls `POST :5280/chat_admin/ban
-{"a": username, "b": username}` (lowercased, best effort, in the background): Prosody removes each user from
-the other's Jabber contact list, as the ban ends the friendship. `app.state.xmpp_admin.ban(a, b)` is that
-call; it never raises. Unbanning restores nothing on either side.
+After every successful `POST /api/user-bans` (S02a, a repeated ban included) it calls `POST :5280/chat_admin/ban
+{"a": banner, "b": banned}` (usernames, best effort, in the background): Prosody removes each user from the
+other's Jabber contact list, as the ban ends the friendship. The endpoint calls
+`app.state.xmpp_admin.ban(banner_username, banned_username)` with the names as registered; that method
+lowercases them, as `end_user` does, and never raises. Unbanning restores nothing on either side.
 
 ### `GET /api/xmpp` (auth)
 How to connect with a Jabber client:
