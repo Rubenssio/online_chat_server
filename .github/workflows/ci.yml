@@ -43,7 +43,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --directory backend --frozen
-      - run: uv run --directory backend pytest -q
+      # Failed tests also become annotations, readable through the API without downloading the log.
+      - run: |
+          set -o pipefail
+          uv run --directory backend pytest -q -rfE --tb=line 2>&1 | tee pytest.log || {
+            grep -E '^(FAILED|ERROR) |^E  |Error:' pytest.log | head -20 | sed 's/^/::error::/'
+            exit 1
+          }
 
   frontend-test:
     runs-on: ubuntu-latest
