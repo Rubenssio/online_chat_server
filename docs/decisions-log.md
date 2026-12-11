@@ -455,3 +455,18 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Live check `loadtest/xmpp_ban_check.py` (3 Jabber clients, ban through the web API); CI runs it.
   Its clients must fetch their roster first, or Prosody sends them no roster pushes.
 - [routine] PR #27: review round 1 FIX (one blocking leak), round 2 MERGE. Non-blocking points in `docs/followups.md`.
+
+## 2026-12-11 S02b Jabber admin page follow-ups
+- [routine] Second S02 pick: the PR #26 review follow-ups on the Jabber admin page, small and contained.
+- [routine] Out-of-order answers: requests are numbered and an answer older than the last applied one is dropped
+  (no `AbortController`: the API client has no signal parameter, and dropping is enough).
+- [routine] On 401 the admin page stops polling and disables the pause button; the socket's 4401 close signs the
+  tab out as before.
+- [routine] Pause button keeps its changing label ("Pause/Resume auto-refresh") and loses `aria-pressed`: a
+  label that names the action is clearer than a toggle whose name stays the same.
+- [routine] `/api/xmpp` info moved from a per-component hook into `XmppInfoProvider` (`src/xmpp/XmppInfoContext.tsx`),
+  so header and profile share one request per signed-in user.
+- [routine] The flaky `unread.test.tsx` case was a real (millisecond) app race: overlapping `/api/unread` loads
+  applied in answer order. Same numbering fix in `UnreadProvider`; a deterministic test holds the older answer.
+- [routine] e2e `s01-jabber.mjs` waited only for "username taken" when `admin` already exists; the email is checked
+  first, so a rerun on a used database timed out. It now accepts either message.

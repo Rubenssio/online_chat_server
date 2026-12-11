@@ -6,7 +6,7 @@ import { AppBar, Box, Button, Divider, ListSubheader, Menu, MenuItem, Toolbar, T
 import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useRealtime } from "../realtime/RealtimeContext";
-import { useXmppInfo } from "../xmpp/useXmppInfo";
+import { useXmppInfo } from "../xmpp/XmppInfoContext";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 import { PresenceIndicator } from "./PresenceIndicator";
 
@@ -63,7 +63,7 @@ export function AppHeader() {
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
   const [mainAnchor, setMainAnchor] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const xmpp = useXmppInfo(state.status === "signedIn" ? state.user.id : null);
+  const xmpp = useXmppInfo();
   const links = xmpp?.is_admin ? [...LINKS, ...ADMIN_LINKS] : LINKS;
 
   async function handleSignOut() {

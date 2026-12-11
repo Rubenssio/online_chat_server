@@ -52,14 +52,14 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   ownership record exists). Narrow; a fix would purge on the first sign-in of an account (source: PR #25 round 2).
 - [S01] `user_exists` answers true while the backend is unreachable, so messages to unknown names are stored
   offline instead of bounced during an outage (source: PR #25 round 2).
-- [post-1.0] The intermittent Vitest failure (see PR #20 above) is `unread.test.tsx` "refetches counts after a
+- [post-1.0] (done in S02b: stale loads were applied; `UnreadProvider` now drops them) The intermittent Vitest failure (see PR #20 above) is `unread.test.tsx` "refetches counts after a
   message is deleted in a chat with unread messages": 1 of 4 full runs on S01b, 0 of 6 runs of the file alone.
   It counts exact `GET /api/unread` calls after the socket event; under load a second refetch (likely `ready`) lands
   first. Make it assert the final count only, or count calls after a baseline (source: S01b).
-- [S01] Jabber admin page: "Refresh now" during an auto-refresh can let an older snapshot replace a newer one
+- [S01] (done in S02b) Jabber admin page: "Refresh now" during an auto-refresh can let an older snapshot replace a newer one
   (add a request counter); polling continues on 401 (stop like on 403); the pause button has both
   `aria-pressed` and a changing label (keep one) (source: PR #26).
-- [S01] UI tests: "admin link is not shown to other users" does not wait for `/api/xmpp` to answer; the profile
+- [S01] (done in S02b, except the Lua marker test) UI tests: "admin link is not shown to other users" does not wait for `/api/xmpp` to answer; the profile
   page fetches `/api/xmpp` twice (header and page; a small context would share it); no automated test of the
   Lua `user_id = false` marker (source: PR #26).
 - [S02a] Ban check cost: each local-to-local stanza is one backend call (new connection, two queries), sequential
@@ -73,3 +73,11 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   outbound handling); matters only if `/chat_admin/ban` was missed. Sign-outs now wait on the backend per local
   contact; where Prosody cannot wait, the stripped copy loses status text for non-banned contacts too. The 5 s
   timer per check is never cancelled and a timed-out request is not aborted (cheap) (source: PR #27 round 2).
+- [S02b] Unread: loads are ordered only against each other; a load sent before a live `unread`/`message_created`
+  update but answered after it still overwrites that update until the next frame or load (pre-existing)
+  (source: PR #28).
+- [S02b] Both ordering fixes assume a later request returns newer data; true for one backend, worth a comment if
+  requests ever go to different replicas. The `UnreadProvider` counters must never be reset on user change
+  (they only grow; a reset would break the ordering) (source: PR #28).
+- [S02b] `xmpp.test.tsx` "admin link is not shown to other users" waits by reading the mock's recorded results;
+  a hand-held reply like the other S02b tests would read better (source: PR #28).

@@ -64,9 +64,16 @@ export function UnreadProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Loads can overlap (a reconnect and a deletion, say); an answer older than one already applied is dropped,
+  // or it would bring back counts from before the newer load.
+  const sent = useRef(0);
+  const applied = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++sent.current;
     try {
       const body = await unreadApi.counts();
+      if (seq < applied.current) return;
+      applied.current = seq;
       const next = new Map<string, number>();
       for (const r of body.rooms) next.set(chatKey({ kind: "room", roomId: r.room_id }), r.count);
       for (const d of body.dialogs) next.set(chatKey({ kind: "dialog", peerId: d.peer_id }), d.count);

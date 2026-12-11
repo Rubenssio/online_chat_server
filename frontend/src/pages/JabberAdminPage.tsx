@@ -182,19 +182,35 @@ export function JabberAdminPage() {
   const [rate, setRate] = useState<Map<string, Rate>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [auto, setAuto] = useState(true);
   const previous = useRef<XmppStatus | null>(null);
+  // Requests are numbered; an answer older than the last one applied is dropped, so a slow auto-refresh
+  // cannot replace the snapshot of a later "Refresh now".
+  const sent = useRef(0);
+  const applied = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++sent.current;
     try {
       const next = await fetchXmppStatus();
+      if (seq < applied.current) return;
+      applied.current = seq;
       setRate(rates(previous.current, next));
       previous.current = next;
       setStatus(next);
       setError(null);
+      setEnded(false); // "Refresh now" worked again (signed in anew in another tab): resume polling
+
     } catch (err) {
+      if (seq < applied.current) return;
+      applied.current = seq;
       if (err instanceof ApiError && err.status === 403) setForbidden(true);
-      else setError(errorMessage(err));
+      else {
+        // 401: the session has ended; polling would only repeat the error until the app signs out.
+        if (err instanceof ApiError && err.status === 401) setEnded(true);
+        setError(errorMessage(err));
+      }
     }
   }, []);
 
@@ -204,10 +220,10 @@ export function JabberAdminPage() {
   }, [load]);
 
   useEffect(() => {
-    if (!auto || forbidden) return;
+    if (!auto || forbidden || ended) return;
     const timer = window.setInterval(() => void load(), REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [auto, forbidden, load]);
+  }, [auto, ended, forbidden, load]);
 
   if (forbidden) {
     return (
@@ -232,12 +248,16 @@ export function JabberAdminPage() {
           <Button variant="outlined" size="small" onClick={() => void load()}>
             Refresh now
           </Button>
-          <Button variant="text" size="small" onClick={() => setAuto((a) => !a)} aria-pressed={auto}>
+          <Button variant="text" size="small" onClick={() => setAuto((a) => !a)} disabled={ended}>
             {auto ? "Pause auto-refresh" : "Resume auto-refresh"}
           </Button>
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {auto ? `Refreshes every ${REFRESH_MS / 1000} seconds.` : "Auto-refresh is paused."}{" "}
+          {ended
+            ? "Auto-refresh stopped."
+            : auto
+              ? `Refreshes every ${REFRESH_MS / 1000} seconds.`
+              : "Auto-refresh is paused."}{" "}
           {status && `Last update: ${formatTime(status.now)}.`}
         </Typography>
         {error && (
