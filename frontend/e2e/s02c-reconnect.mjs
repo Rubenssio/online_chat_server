@@ -108,7 +108,10 @@ try {
   check((await api("DELETE", `${base}/${ids[44]}`)) === 204, "delete while offline");
   // Several new messages shift the page boundaries, so the reload's last page reaches further back than
   // the reader had loaded; the reader must still not be moved (review of PR #29).
-  for (const n of [1, 2, 3, 4]) await api("POST", base, { text: `offline extra ${n}` });
+  for (const n of [1, 2, 3, 4]) {
+    const status = await api("POST", base, { text: `offline extra ${n}` });
+    if (status !== 201) throw new Error(`FAILED: extra send ${n} (${status})`);
+  }
   const sent = await api("POST", base, { text: "missed while offline" });
   check(sent === 201, `send while offline (${sent})`);
   await page.waitForTimeout(1000);

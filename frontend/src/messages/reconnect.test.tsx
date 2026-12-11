@@ -428,30 +428,31 @@ describe(
     });
 
     it("4.2: messages added while offline do not pull in history the reader had not loaded", async () => {
-    // Review of PR #29: new messages shift the page boundaries, so the last reloaded page reaches further back.
-    const history = new FakeHistory(range(1, 120).map((id) => msg(id)));
-    const requested = roomApi(history);
-    renderApp("/rooms/10");
-    await screen.findByText("message 120");
-    const socket = await socketReady();
-    await settle();
-    await loadOlder(21);
+      // Review of PR #29: new messages shift the page boundaries, so the last reloaded page reaches further back.
+      const history = new FakeHistory(range(1, 120).map((id) => msg(id)));
+      const requested = roomApi(history);
+      renderApp("/rooms/10");
+      await screen.findByText("message 120");
+      const socket = await socketReady();
+      await settle();
+      await loadOlder(21);
 
-    for (const id of range(121, 125)) history.add(msg(id, { text: `missed ${id}` }));
-    readyAgain(socket);
-    expect(await screen.findByText("missed 125")).toBeInTheDocument();
-    await settle();
-    // The reload needs a third page now (76..125, 26..75, then 1..25 to reach 21); 1..20 are not shown.
-    expect(await shownIds()).toEqual(range(21, 125));
-    expect(screen.queryByText("message 20")).not.toBeInTheDocument();
+      for (const id of range(121, 125))
+        history.add(msg(id, { text: `missed ${id}` }));
+      readyAgain(socket);
+      expect(await screen.findByText("missed 125")).toBeInTheDocument();
+      await settle();
+      // The reload needs a third page now (76..125, 26..75, then 1..25 to reach 21); 1..20 are not shown.
+      expect(await shownIds()).toEqual(range(21, 125));
+      expect(screen.queryByText("message 20")).not.toBeInTheDocument();
 
-    // "Load older" continues right below the reader's oldest message.
-    const count = requested.length;
-    await loadOlder(20);
-    expect(requested.slice(count)).toEqual([before(ROOM_HISTORY, 21)]);
-  });
+      // "Load older" continues right below the reader's oldest message.
+      const count = requested.length;
+      await loadOlder(20);
+      expect(requested.slice(count)).toEqual([before(ROOM_HISTORY, 21)]);
+    });
 
-  it("4.2: of two overlapping reloads only the one started last is applied", async () => {
+    it("4.2: of two overlapping reloads only the one started last is applied", async () => {
       const history = new FakeHistory(range(1, 120).map((id) => msg(id)));
       const held = deferred();
       let holdNext = false;
