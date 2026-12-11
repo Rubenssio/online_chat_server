@@ -528,3 +528,19 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Offline storage is proven by the XEP-0203 delay stamp on the delivered copy, and the bounce must be
   `service-unavailable` (review suggestions, applied before merge).
 - [routine] PR #33: review round 1 MERGE; two points fixed before merge, two in `docs/followups.md`.
+
+## 2026-12-11 S02h Account deletion racing the same user's other tab
+- [routine] Eighth S02 pick: the PR #18 follow-up (2.1.5, 3.6): a join or room creation committed between the
+  deletion's room-list read and its locks was missed (no `room_changed`, a new room's files left), and one that
+  lost the race answered a foreign-key 500. The M07 sidebar follow-up turned out to be done already (marked).
+  The M04 `FOR NO KEY UPDATE` follow-up was dropped: message sends already take `FOR SHARE` on the room, which
+  conflicts with both lock modes, so the change would not unblock anything.
+- [routine] Reread the room list after the user-row lock and start over if it grew, rather than locking the new
+  rooms in place: that would take room locks after a user lock (against the documented order) and could
+  deadlock with a join holding its room. No retry cap; each retry needs another commit in a short window.
+- [would-have-asked] Join and room creation that lose the race answer `401 not_authenticated` (the account is
+  gone, like a message send in the same race), not `404`. Small API-visible change on error paths only.
+- [routine] Internal interleaving tests written directly (wrapping the deletion's room-list read), not by the
+  test-writer, as in S02e: the races are too narrow to reach through the API.
+- [routine] PR #34: review round 1 MERGE; three small points applied before merge, the sign-in race in followups.
+
