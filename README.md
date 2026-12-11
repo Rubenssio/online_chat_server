@@ -38,9 +38,14 @@ and uploaded files) lives in Docker volumes; `docker compose down -v` deletes it
 - **Unread indicators** next to rooms and contacts, cleared when the chat is opened, also for messages that
   arrived while the user was offline.
 - Keyboard use, visible focus and screen-reader announcements for new messages; axe-core checks every screen.
+- **Jabber (XMPP)** (branch `next`): sign in with any Jabber client as `<username>@chat-a.test` on
+  `localhost:5222` with your chat password. A second server, `chat-b.test`, runs alongside to demonstrate
+  federation. Site admins (`SITE_ADMINS`, default `admin`) get connection and federation-traffic screens.
+  Details: [docs/xmpp.md](docs/xmpp.md).
 
 Requirement-by-requirement test coverage: [docs/traceability.md](docs/traceability.md).
-Load check (300 users, a 1000-member room, 10,000 messages): [docs/load-check.md](docs/load-check.md).
+Load check (300 users, a 1000-member room, 10,000 messages; Jabber federation with 50+50 clients):
+[docs/load-check.md](docs/load-check.md).
 
 ## Hosting
 

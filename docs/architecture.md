@@ -12,6 +12,9 @@ browser ── http://localhost:3080 ──> web (nginx)
 backend ──> db:5432 (PostgreSQL, not published to the host)
 backend ──> mailpit:1025 (SMTP, dev only; UI on 127.0.0.1:8025)
 backend ──> /data/uploads (named volume `uploads`, attachments)
+Jabber client ── localhost:5222 ──> xmpp (Prosody, chat-a.test) ──> backend:8000/internal/xmpp (sign-in)
+xmpp <── s2s 5269, compose network ──> xmpp-peer (Prosody, chat-b.test, own accounts)
+backend ──> xmpp:5280/chat_admin/status (admin screens)
 ```
 
 One origin for UI, API and WebSocket (ADR 0003), so cookies are first-party and there is no CORS.
@@ -24,6 +27,8 @@ One origin for UI, API and WebSocket (ADR 0003), so cookies are first-party and 
 | backend | built from `backend/` (target `runtime`) | no | Runs `alembic upgrade head`, then uvicorn |
 | db | postgres:17-alpine | no | Named volume `db-data` |
 | mailpit | axllent/mailpit | 127.0.0.1:8025 (UI) | Catches all mail in dev |
+| xmpp | built from `xmpp/` (Prosody 13 + our modules) | 5222 (clients) | Jabber server A, chat accounts (ADR 0006) |
+| xmpp-peer | same image | no | Jabber server B, own accounts; federation peer |
 | backend-test | `backend/` target `dev`, profile `test` | no | pytest against `<db>_test` |
 
 Start order is enforced with health checks: db, then backend (`/api/health`), then web.
@@ -260,3 +265,15 @@ sockets on one process with every message delivered in under 0.1 s.
   and nginx overwrites that header with the real client address (never appends).
   If the backend is ever exposed directly, restrict `--forwarded-allow-ips`. If another proxy is put in front
   of nginx, use nginx `real_ip_header`/`set_real_ip_from`; do not go back to appending.
+
+## Jabber / XMPP (S01, branch `next`)
+
+ADR 0006 and `docs/xmpp.md`. Prosody does the protocol; we add two Lua modules in `xmpp/modules/`:
+- `mod_auth_chat`: Prosody's auth provider. SASL PLAIN (over required TLS), password checked by
+  `POST /internal/xmpp/auth` on the backend (`app/api/xmpp.py`, router `internal`, outside `/api`, shared
+  secret). It waits for the answer with `util.async`, so it only works inside Prosody's session threads,
+  which is where Prosody asks.
+- `mod_chat_admin`: `GET :5280/chat_admin/status`. It lists client sessions (`prosody.full_sessions`) and
+  s2s sessions, and counts stanzas, messages and bytes per peer domain with session filters added when
+  an s2s connection is established.
+The backend's `app/xmpp.py` fetches that status for `GET /api/admin/xmpp/status` (site admins only).

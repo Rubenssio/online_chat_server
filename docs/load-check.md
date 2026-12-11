@@ -53,3 +53,24 @@ and max 78 ms, history 18 ms per page, member list 20 ms: PASS.
 
 Not measured here: many rooms per user (3.1 sizing: about 20 rooms and 50 contacts per user). Room and
 contact lists are single indexed queries per user; the backend tests cover their behaviour, not their speed.
+
+## Jabber federation (S01, `loadtest/xmpp_check.py`)
+
+Requirement 6: 50+ clients on server A, 50+ on server B, messages from A to B and back. See
+`docs/xmpp.md` for the steps. All 100 clients connect over STARTTLS; A's clients sign in with web chat
+accounts (password checked by the backend). Every client sends 5 messages to its partner on the other
+server, both directions at once (500 messages crossing the federation).
+
+Result (2026-12-11, same laptop):
+
+| Check | Result | Limit |
+|---|---|---|
+| 100 clients connected and signed in (50 per server) | 3.2 s | |
+| First message each way, opens the s2s links (cold start) | about 1.9 s | |
+| A to B, 250 messages, all received | p50 273 ms, p95 530 ms, max 570 ms | 3 s |
+| B to A, 250 messages, all received | p50 266 ms, p95 545 ms, max 547 ms | 3 s |
+| A's admin status | 50 clients listed, s2s in and out with chat-b.test, +250 messages each way | |
+
+Result: PASS (a second run gave the same picture). The check sends one warm-up message each way before
+measuring, because the first stanza to a new peer domain waits for the s2s connection (DNS, TLS,
+dialback). That happens once per peer while the link stays up.
