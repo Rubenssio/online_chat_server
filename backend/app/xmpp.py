@@ -52,5 +52,5 @@ class XmppAdmin:
                     headers={"X-Internal-Secret": self._secret},
                 )
             response.raise_for_status()
-        except httpx.HTTPError as exc:
+        except Exception as exc:  # best effort in a background task: log every failure, never raise
             log.warning("could not end Jabber sessions: %s", type(exc).__name__)
