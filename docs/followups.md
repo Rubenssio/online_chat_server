@@ -47,3 +47,12 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   sign-in) (source: PR #25 review).
 - [S01] Jabber conversations are not bridged into web dialogs and rooms; web friendships and user bans do not
   govern XMPP (source: ADR 0006).
+- [S01] A name whose chat account was deleted while Prosody was down, and which never signed in over Jabber,
+  keeps offline messages sent to it until a new owner signs in under that name (then they are shown, as no
+  ownership record exists). Narrow; a fix would purge on the first sign-in of an account (source: PR #25 round 2).
+- [S01] `user_exists` answers true while the backend is unreachable, so messages to unknown names are stored
+  offline instead of bounced during an outage (source: PR #25 round 2).
+- [post-1.0] The intermittent Vitest failure (see PR #20 above) is `unread.test.tsx` "refetches counts after a
+  message is deleted in a chat with unread messages": 1 of 4 full runs on S01b, 0 of 6 runs of the file alone.
+  It counts exact `GET /api/unread` calls after the socket event; under load a second refetch (likely `ready`) lands
+  first. Make it assert the final count only, or count calls after a baseline (source: S01b).

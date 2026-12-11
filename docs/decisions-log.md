@@ -420,3 +420,16 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   backend logged as a config error, `user_exists` assumes true when it cannot ask (offline storage, not a
   bounce), port 5222 bound to 127.0.0.1 by default (`XMPP_BIND`), ADR wording on the separate counter.
   Kept as follow-ups: web bans over XMPP, an offline-delivery test.
+
+## 2026-12-11 S01 Jabber (XMPP), part b: web UI
+- [routine] PR #25 merged into `next` after round 2 (MERGE). Two non-blocking points done here: after a purge,
+  Prosody marks the name as owned by no account (`user_id = false`), so stanzas flushed by the closing sessions are
+  wiped at the next sign-in; and the background call to Prosody now logs every exception. The rest are in
+  `docs/followups.md`.
+- [would-have-asked] UI: a *Jabber* link in the top menu only for site admins (`GET /api/xmpp` `is_admin`); page
+  `/admin/jabber` with tabs Connections and Federation, refreshed every 5 s (pause button), messages per second
+  computed from two snapshots on the client. Profile shows the JID and server. A non-admin who opens the URL gets
+  "Only site admins can see this page." The requirement's "admin" is read as a site admin, not a room admin.
+- [routine] `xmpp_check --hold N` keeps the clients connected, so the dashboard has live rows (used by the e2e run).
+- [routine] e2e `s01-jabber.mjs` is named outside the `m*` pattern, so `run-all.sh` without arguments still runs
+  only the v1 scenarios. It signs in as `admin` (registers it on a fresh database).

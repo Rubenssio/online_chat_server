@@ -42,12 +42,16 @@ docker compose -f <abs>/compose.yaml --profile test run --rm backend-test python
 It seeds 50 chat users on A (directly in the database) and registers 50 accounts on B, connects all 100
 clients, sends 5 messages per client in each direction (A to B and B to A) at the same time, checks that
 all arrive within 3 s, and checks A's admin status counters. Then it removes what it created. Options:
-`--clients N`, `--messages N`, `--keep`, `--verbose`. Results: `docs/load-check.md`.
+`--clients N`, `--messages N`, `--keep`, `--verbose`, `--hold SECONDS` (stay connected afterwards, to
+watch the admin dashboard). Results: `docs/load-check.md`.
 
 ## Hosting
 - Set `XMPP_DOMAIN` to a real domain and `XMPP_BIND=0.0.0.0`, publish 5269 too for federation, mount a
   real certificate as `/var/lib/prosody/certs/<domain>.crt` and `.key` in the `xmpp-data` volume, and
   set `XMPP_S2S_SECURE_AUTH=true`.
+- Failed Jabber sign-ins are limited per client IP. Through Docker's port publishing every client may show up
+  as the gateway address, so all of them would share one limit; give Prosody the real client addresses
+  (host networking for the `xmpp` service, or a proxy that keeps them) when hosting.
 - Set `XMPP_INTERNAL_SECRET` to a random value (backend and Prosody read the same variable) and
   `SITE_ADMINS` to the real admins.
 - Remove `xmpp-peer` (it exists to demonstrate federation inside one compose project).
