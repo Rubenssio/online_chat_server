@@ -9,7 +9,7 @@ import { FormPage } from "../components/FormPage";
 import { validatePassword } from "./validation";
 import { ChatLayout } from "../components/ChatLayout";
 import { usePageTitle } from "../components/usePageTitle";
-import { useXmppInfo } from "../xmpp/useXmppInfo";
+import { useXmppInfo } from "../xmpp/XmppInfoContext";
 
 /** Account details (username is immutable, 2.1.2), password change (2.1.4) and account removal (2.1.5). */
 export function ProfilePage({ user }: { user: User }) {
@@ -21,7 +21,7 @@ export function ProfilePage({ user }: { user: User }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const xmpp = useXmppInfo(user.id);
+  const xmpp = useXmppInfo();
 
   async function submit() {
     setError(null);

@@ -16,6 +16,7 @@ import { SignInPage } from "./pages/SignInPage";
 import { RealtimeProvider } from "./realtime/RealtimeContext";
 import { RoomsProvider } from "./rooms/RoomsContext";
 import { UnreadProvider } from "./unread/UnreadContext";
+import { XmppInfoProvider } from "./xmpp/XmppInfoContext";
 
 // Pages other than sign-in/register load on demand, so the first screen downloads less.
 const ContactsPage = lazy(() => import("./pages/ContactsPage").then((m) => ({ default: m.ContactsPage })));
@@ -77,6 +78,7 @@ export function App() {
       <RoomsProvider>
       <ContactsProvider>
       <UnreadProvider>
+      <XmppInfoProvider>
       <AppHeader />
       {/* tabIndex -1: the skip link moves focus here; no outline for a focus the user did not ask to see. */}
       <Container component="main" id="main" tabIndex={-1} maxWidth="xl" sx={{ pb: 4, "&:focus": { outline: "none" } }}>
@@ -119,6 +121,7 @@ export function App() {
           </PageErrorBoundary>
         )}
       </Container>
+      </XmppInfoProvider>
       </UnreadProvider>
       </ContactsProvider>
       </RoomsProvider>
