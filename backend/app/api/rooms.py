@@ -297,6 +297,9 @@ def notify_invitations_changed(hub: Realtime, user_ids: list[int]) -> None:
 async def create_room(body: RoomCreate, auth: Auth, db: Db, limiter: ratelimit.Limiter) -> RoomOut:
     me = auth.user.id
     ratelimit.enforce(limiter, ratelimit.CREATE_ROOM, me)
+    # The room and the membership refer to us: an account deletion in another tab may win (see join_room).
+    if not await hold_users(db, me):
+        raise _error(status.HTTP_401_UNAUTHORIZED, "not_authenticated")
     room = Room(
         name=body.name, description=body.description, is_public=body.visibility == "public", owner_id=me
     )
@@ -411,6 +414,11 @@ async def join_room(room_id: Id, auth: Auth, db: Db, hub: Hub) -> RoomOut:
         )
         if banned is not None:
             raise _error(status.HTTP_403_FORBIDDEN, "banned_from_room")
+        # Our own account may be going in another tab. If its deletion holds our row, wait for it and answer
+        # as signed out instead of failing on the foreign key; if we hold it first, the deletion waits for us
+        # and then sees the new membership (account.py).
+        if not await hold_users(db, me):
+            raise _error(status.HTTP_401_UNAUTHORIZED, "not_authenticated")
         used = await db.scalar(
             delete(RoomInvitation)
             .where(RoomInvitation.room_id == room_id, RoomInvitation.user_id == me)

@@ -59,16 +59,8 @@ async def delete_account(
     if not await verify_password(auth.user.password_hash, body.password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_password")
 
-    # One deletion at a time: two deletions cascade through each other's rows (a mutual ban, a shared dialog)
-    # in different orders and could deadlock. Deletions are rare, so serializing them costs nothing.
-    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("account_delete", 0))))
-    # Every room the user is in (owned rooms included: the owner is always a member). With the rows locked, no
-    # message can be added to an owned room (sends hold FOR SHARE) and no membership change can interleave.
-    room_ids = list(await db.scalars(select(RoomMember.room_id).where(RoomMember.user_id == me)))
-    rooms = list(
-        await db.scalars(select(Room).where(Room.id.in_(room_ids)).order_by(Room.id).with_for_update())
-    )
-    if await db.scalar(select(User.id).where(User.id == me).with_for_update()) is None:
+    rooms = await _lock_rooms_and_user(db, me)
+    if rooms is None:
         # Deleted by a request from another tab that committed first.
         await db.commit()
         clear_cookie(response)
@@ -120,6 +112,36 @@ async def delete_account(
     for room_id in changed:
         hub.notify(await member_ids(db, room_id), {"type": "room_changed", "room_id": room_id})
     contacts_changed(hub, *contacts)
+
+
+async def _member_room_ids(db: AsyncSession, me: int) -> set[int]:
+    """Every room the user is in (owned rooms included: the owner is always a member)."""
+    return set(await db.scalars(select(RoomMember.room_id).where(RoomMember.user_id == me)))
+
+
+async def _lock_rooms_and_user(db: AsyncSession, me: int) -> list[Room] | None:
+    """Lock the user's rooms (id order), then the user row; None if the user is already gone.
+
+    With the room rows locked, no message can be added to an owned room (sends hold FOR SHARE) and no
+    membership change can interleave. The room list is read before its locks, so a join or a room creation in
+    another tab can commit in between; once the user row is locked no new membership can (its insert needs
+    a key-share lock on that row), so the list is read again and, if it grew, everything is released and
+    taken again. Locking the new rooms now would break the lock order (rooms before users) and could deadlock
+    with a join that holds its room and waits for the user row.
+    """
+    while True:
+        # One deletion at a time: two deletions cascade through each other's rows (a mutual ban, a shared
+        # dialog) in different orders and could deadlock. Deletions are rare, so serializing costs nothing.
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended("account_delete", 0))))
+        room_ids = await _member_room_ids(db, me)
+        rooms = list(
+            await db.scalars(select(Room).where(Room.id.in_(room_ids)).order_by(Room.id).with_for_update())
+        )
+        if await db.scalar(select(User.id).where(User.id == me).with_for_update()) is None:
+            return None
+        if await _member_room_ids(db, me) <= {room.id for room in rooms}:
+            return rooms
+        await db.rollback()
 
 
 async def _counterparts(db: AsyncSession, me: int) -> set[int]:
