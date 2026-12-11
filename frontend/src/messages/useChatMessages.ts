@@ -103,6 +103,7 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
         let page = await messagesApi.page(target, undefined, PAGE_SIZE);
         fetched.unshift(...page.items);
         for (let pages = 1; pages < MAX_RELOAD_PAGES; pages += 1) {
+          if (seq !== reloadSeq.current) return; // replaced: stop fetching
           // From the unfiltered pages: if every message on one was deleted, older pages must still load.
           const oldest = page.items[0]?.id;
           if (!page.has_more || oldest === undefined || keepFrom === null || oldest <= keepFrom) break;
@@ -112,13 +113,19 @@ export function useChatMessages(chat: ChatTarget): ChatMessages {
         if (seq !== reloadSeq.current) return; // a later reload owns the list now
         // Again when applying: an older page requested while this reload was in flight is stale too.
         generation.current += 1;
-        const items = fetched.filter((m) => !deletedIds.current.has(m.id));
+        // Page boundaries move when messages were added or deleted while offline, so the last page can reach
+        // further back than the reader had loaded. Those extra messages would push the view down; drop them.
+        const first = fetched[0]?.id;
+        const floor = keepFrom !== null && first !== undefined && first <= keepFrom ? keepFrom : null;
+        const kept = floor !== null ? fetched.filter((m) => m.id >= floor) : fetched;
+        const items = kept.filter((m) => !deletedIds.current.has(m.id));
         // Keep messages newer than the reload (frames that raced it). Older ones it did not reach are dropped
         // rather than kept with a gap or missed edits; "load older" continues from the reloaded oldest.
         const newest = fetched.at(-1)?.id ?? 0;
         setMessages((current) => mergeMessages(items, current.filter((m) => m.id > newest)));
-        oldestId.current = fetched[0]?.id ?? null;
-        setHasMore(page.has_more);
+        // `before` need not exist, so the old oldest id works even if that message was deleted meanwhile.
+        oldestId.current = floor ?? fetched[0]?.id ?? null;
+        setHasMore(floor !== null ? kept.length < fetched.length || page.has_more : page.has_more);
         setError(null);
       } catch (err) {
         if (seq === reloadSeq.current) setError(errorMessage(err));

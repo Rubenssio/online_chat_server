@@ -106,6 +106,9 @@ try {
   const base = `/api/rooms/${roomId}/messages`;
   check((await api("PATCH", `${base}/${ids[29]}`, { text: "history 030 edited while offline" })) === 200, "edit while offline");
   check((await api("DELETE", `${base}/${ids[44]}`)) === 204, "delete while offline");
+  // Several new messages shift the page boundaries, so the reload's last page reaches further back than
+  // the reader had loaded; the reader must still not be moved (review of PR #29).
+  for (const n of [1, 2, 3, 4]) await api("POST", base, { text: `offline extra ${n}` });
   const sent = await api("POST", base, { text: "missed while offline" });
   check(sent === 201, `send while offline (${sent})`);
   await page.waitForTimeout(1000);
@@ -120,6 +123,7 @@ try {
   check(connections > before, "the app reconnected");
   check((await list.getByText(label(45), { exact: true }).count()) === 0, "a message deleted while offline is gone");
   check((await list.getByText(label(11), { exact: true }).count()) === 1, "older loaded history (message 11) is kept");
+  check((await list.getByText(label(10), { exact: true }).count()) === 0, "no history older than the reader had loaded");
   await list.getByText("missed while offline").waitFor();
   check(true, "a message sent while offline is shown");
   await page.waitForTimeout(300);
