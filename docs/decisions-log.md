@@ -472,3 +472,18 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   first, so a rerun on a used database timed out. It now accepts either message.
 - [routine] PR #28: review round 1 MERGE; one non-blocking point fixed (a successful refresh after a 401 resumes
   polling), the rest in `docs/followups.md`.
+
+## 2026-12-11 S02c Reconnect keeps loaded history
+- [routine] Third S02 pick: the PR #10 follow-up that a reconnect dropped older loaded pages, because it breaks the
+  spirit of 4.2 (no forced jump while reading old history) and is a contained frontend change.
+- [routine] Reload every loaded page again rather than keep old pages, since edits and deletions made while the
+  socket was down were missed. Cap 20 pages (1000 messages); beyond that the older part is dropped, as before.
+  No new API (the history endpoint has no "after" parameter; adding one was not worth a contract change).
+- [routine] Pages are applied together and only by the latest reload (a sequence number); a failed page leaves
+  the list as it was. Reloaded messages older than the reader's previous oldest are dropped (review round 1:
+  messages added while offline shift page boundaries and pushed the view down).
+- [routine] Two test-writer expectations assumed fixed page boundaries; corrected, noted in the test.
+- [routine] Real-browser reconnect e2e with Playwright `page.routeWebSocket` (drop the socket, refuse
+  reconnects while the history changes). Runs only when named, like `s01-jabber`.
+- [routine] PR #29: review round 1 FIX (one blocking), round 2 MERGE. Non-blocking points in `docs/followups.md`.
+
