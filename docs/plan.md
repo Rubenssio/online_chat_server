@@ -48,5 +48,7 @@ Requirement IDs refer to `docs/requirements.md`.
 
 ## Stretch (branch `next`, never merged to `main` or `dev`)
 
-- [ ] S01 Jabber/XMPP, requirement section 6. Start with an ADR on the approach.
+- [ ] S01 Jabber/XMPP, requirement section 6. Start with an ADR on the approach. ADR 0006, `docs/xmpp.md`.
+  - [ ] S01a Prosody servers A (chat accounts) and B (peer) in compose, federation, 50+50 load check.
+  - [ ] S01b Web UI: Jabber connect info for users; admin screens for connections and federation traffic.
 - [ ] S02 Improvements chosen by the builder. List each one here before starting it.
