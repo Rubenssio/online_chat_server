@@ -33,3 +33,8 @@ The why and the gotchas.
 - Unread (`src/unread/`): a chat is "read" only while `ChatView` is mounted *and* the tab is visible
   (`document.visibilityState`). Tests that need a hidden tab spy on that getter. Inside a room the rooms list is
   a collapsed accordion, so its links are not in the accessibility tree; assert on the Rooms header total.
+- The code is not Prettier-formatted (lines run to about 120 columns; ESLint does not format). Never run Prettier
+  on a file: it rewraps everything and hides the real diff.
+- `useChatMessages` passes every fetched page through `freshen`: a page fetched before a deletion or edit that
+  arrived by frame must not bring the old copy back. Edits win by `edited_at`, deletions by remembered id.
+  The remembered edits are cleared when a reload starts: frames lost while offline make them possibly stale.
