@@ -168,14 +168,18 @@ async function checkFocusVisible(page, label) {
       return chain;
     };
     const focused = read();
+    const differsFrom = (other) =>
+      focused.some((f, i) => (f.outline || f.shadow) && (f.outline !== other[i]?.outline || f.shadow !== other[i]?.shadow));
     el.blur();
-    await frames();
-    const unfocused = read();
+    // Poll (up to ~60 frames, about 1 s): under load React may need more than a frame or two.
+    let unfocused = read();
+    for (let i = 0; i < 60 && !differsFrom(unfocused); i += 1) {
+      await frames();
+      unfocused = read();
+    }
     el.focus();
     await frames();
-    const differs = focused.some(
-      (f, i) => (f.outline || f.shadow) && (f.outline !== unfocused[i]?.outline || f.shadow !== unfocused[i]?.shadow),
-    );
+    const differs = differsFrom(unfocused);
     return { ok: differs, tag: el.tagName, focused, unfocused };
   });
   check(result.ok, `${label}: focus is visible (outline or box-shadow on focus) ${result.ok ? "" : JSON.stringify(result)}`);
