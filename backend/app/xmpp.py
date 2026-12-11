@@ -44,8 +44,8 @@ class XmppAdmin:
     def ban(self, a: str, b: str) -> None:
         """Remove two users from each other's Jabber contact list after a user ban (2.3.5). Fire and forget.
 
-        Best effort: if Prosody misses it, the contact entries stay, but Prosody still refuses every stanza
-        between the two (it asks `/internal/xmpp/may-contact`).
+        Best effort: if Prosody misses it, the contact entries stay, but Prosody still refuses messages,
+        requests and presence between the two (it asks `/internal/xmpp/may-contact`).
         """
         self._post_later("/ban", {"a": a.lower(), "b": b.lower()}, "remove banned Jabber contacts")
 

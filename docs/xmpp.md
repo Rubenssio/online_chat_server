@@ -29,7 +29,10 @@ chat users has banned the other in the web chat, their messages, contact request
 each other over Jabber either (the sender's client shows "service unavailable"), and the ban removes them
 from each other's Jabber contact list. Lifting the ban lets them write again; re-add the contact in the
 client. Users of other servers (chat-b.test) are not chat accounts, so web bans do not cover them; use your
-client's blocking for them.
+client's blocking for them. Limits: a sign-out between banned users still arrives, without its status text;
+messages stored offline before the ban are still delivered; PEP notifications (for example "now playing")
+are not checked, but stop with the removed contacts. If the backend is down, messages between chat accounts
+on Jabber are refused (the ban check fails closed).
 
 ## Admin screens
 Users listed in `SITE_ADMINS` (default `admin`) see *Jabber* in the top menu. To try it in development,

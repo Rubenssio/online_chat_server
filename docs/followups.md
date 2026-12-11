@@ -40,8 +40,8 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [post-1.0] Vitest: one run in nine failed one test right after a checkout (not reproduced, test unknown); likely a
   first lazy-page import slower than the 3 s `findBy*` wait. Watch CI; preload pages in `setup.ts` if it recurs
   (source: PR #20 round 2).
-- [S01] Web user bans and the friends-only rule (2.3.5, 2.3.6) do not govern XMPP between two chat accounts: a
-  banned user can still message over Jabber. Cheap partial fix: a Prosody hook on messages and subscription
+- [S01] (done in S02a: bans apply; friends-only deliberately not) Web user bans and the friends-only rule
+  (2.3.5, 2.3.6) do not govern XMPP between two chat accounts: a banned user can still message over Jabber. Cheap partial fix: a Prosody hook on messages and subscription
   requests between two local users that asks the backend about a ban (source: PR #25 review).
 - [S01] No test of offline delivery between A and B (message to an offline Jabber user, delivered on next
   sign-in) (source: PR #25 review).
@@ -62,3 +62,10 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S01] UI tests: "admin link is not shown to other users" does not wait for `/api/xmpp` to answer; the profile
   page fetches `/api/xmpp` twice (header and page; a small context would share it); no automated test of the
   Lua `user_id = false` marker (source: PR #26).
+- [S02a] Ban check cost: each local-to-local stanza is one backend call (new connection, two queries), sequential
+  per session; a sign-in with 50 local contacts makes about 100. Unmeasured (the federation check is s2s only).
+  If it shows: keep-alive connection pool in Lua, or a ban list pushed to Prosody (source: PR #27).
+- [S02a] PEP notifications (`module:send`) bypass the ban hook; nodes with the `open` access model keep reaching a
+  banned pair while both are online. Offline messages stored before a ban are still delivered (source: PR #27).
+- [S02a] No automated test of fail-closed (backend down) or of iq results between a banned pair (source: PR #27).
+- [S02a] `ban_user` reads the target's username in an extra query; `hold_users` could return it (source: PR #27).

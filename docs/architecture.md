@@ -279,9 +279,10 @@ ADR 0006 and `docs/xmpp.md`. Prosody does the protocol; we add three Lua modules
   It also serves `POST /chat_admin/end-user` and, since S02a, `POST /chat_admin/ban`: after a web user ban
   it removes the two users from each other's Jabber contacts.
 - `mod_chat_policy` (S02a, server A only): a `pre-stanza` hook. Before a stanza from a local client reaches
-  another local user, it asks `POST /internal/xmpp/may-contact`, and refuses it (error
+  another local user, it asks `POST /internal/xmpp/may-contact` (5 s timeout), and refuses it (error
   `service-unavailable`, presence dropped) when either user has banned the other, or when the backend
-  cannot be asked (fail closed). Stanzas that only end or answer something (unavailable, unsubscribe,
-  unsubscribed, iq result/error, errors) always pass. Cost: one backend call per such stanza, including
-  each presence broadcast to a local contact; stanzas to and from other servers are not checked.
+  cannot be asked (fail closed). Ending presence (unavailable, unsubscribe, unsubscribed) is then sent as a
+  bare copy without text; errors and iq results are dropped. Cost: one backend call per local-to-local
+  stanza, including each presence broadcast to and probe of a local contact (sequential per session);
+  stanzas to and from other servers are not checked. PEP notifications bypass `pre-stanza`.
 The backend's `app/xmpp.py` fetches that status for `GET /api/admin/xmpp/status` (site admins only).
