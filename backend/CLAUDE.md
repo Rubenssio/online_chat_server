@@ -46,3 +46,7 @@ The why and the gotchas. Structure is in `docs/architecture.md`.
   invitations, room bans) must call `hold_users(db, ...)` after its room/pair lock and before the insert, and
   answer `404 user_not_found` when it returns False. Otherwise a concurrent account deletion turns the insert
   into a foreign-key 500. Lock order: room rows, pair lock, user rows.
+- Rate limits (M10): per-IP limits are a route dependency (`rate_limit(...)`); per-user and per-account limits
+  call `ratelimit.enforce(limiter, RULE, key)` as the first line of the endpoint body, so requests that fail
+  auth or validation do not count. Tests that create many rooms, requests or messages as one user must stay
+  under those limits (spread the work over several users).

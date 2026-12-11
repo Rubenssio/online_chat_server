@@ -37,7 +37,8 @@ Start order is enforced with health checks: db, then backend (`/api/health`), th
 - `app/api/` routers, one module per area.
 - `app/security.py` security headers and the CSRF header check (one middleware).
 - `app/auth.py` password hashing, session tokens, the `Auth` dependency (current user + session).
-- `app/ratelimit.py` in-memory per-IP rate limits for auth endpoints; `app/mail.py` SMTP / in-memory mailer.
+- `app/ratelimit.py` in-memory rate limits: per IP for auth endpoints, per account for sign-in, per user for
+  sending and creating things; `app/mail.py` SMTP / in-memory mailer.
 - `app/realtime.py` the realtime hub: open sockets and presence (`app.state.realtime`).
 - `app/api/rooms.py` rooms, membership, moderation and invitations; authorization next to each route.
 - `app/api/messages.py` room messages: history, send, reply, edit, delete; reuses the room access checks.
@@ -202,11 +203,16 @@ from the MUI theme in `main.tsx`. The accessible names that tests rely on are li
 - Reset mail is sent as a background task after the response, so response time does not reveal accounts.
 - Sign out deletes only the current session row. The sessions screen deletes any one of the user's rows.
 - Password reset: a single-use token mailed as `PUBLIC_URL/reset-password?token=...`; using it signs out all
-  sessions. `forgot` answers the same for known and unknown emails.
+  sessions. `forgot` answers the same for known and unknown emails. A reset or a password change voids every
+  other unused token of the user. nginx logs requests without the query string or `Referer`, so the token
+  never reaches the access log.
 - CSRF: unsafe methods under `/api` require `X-CSRF-Protection: 1` (custom-header defence; no CORS is ever
   granted, so other sites cannot send it). The frontend's `apiRequest` adds it.
-- Rate limits: per client IP, fixed window, in memory (see `docs/api.md`). Like presence, they would need a
-  shared store with more than one process.
+- Rate limits: fixed window, in memory (see `docs/api.md`): per client IP on auth endpoints, per email on sign
+  in (slows guessing spread over many IPs), per user on sending messages and files, creating rooms, friend
+  requests and invitations (M10). They are checked inside the endpoint after auth and validation, so a refused
+  or malformed request does not use up the budget. Like presence, they would need a shared store with more
+  than one process.
 
 ## Realtime and presence (ADR 0004)
 
@@ -227,7 +233,9 @@ activity in memory (`app/realtime.py`).
 - Changes are broadcast to every open socket (presence is public to signed-in users; at 300 users a change
   costs 300 queue puts). New sockets get a `ready` snapshot instead.
 - Ending a session (sign out, revoke, password reset) closes its sockets with 4401 before the HTTP response,
-  and the client then treats itself as signed out.
+  and the client then treats itself as signed out. Each socket also re-checks its session every 5 minutes and
+  closes with 4401 once it has expired or is gone (M10).
+- At most 50 sockets per user (M10); more are closed with 4429 at the handshake.
 - Dead connections: uvicorn pings every 20 s and drops a socket after 20 s without a pong. nginx keeps idle
   WebSockets for 1 h (`proxy_read_timeout`), well above the ping interval. Frames over 64 KiB close the
   socket (1009; uvicorn `--ws-max-size` and an app check).
@@ -237,12 +245,16 @@ More than one backend process would need: shared rate-limit counters, a shared p
 PostgreSQL LISTEN/NOTIFY), and a shared presence store (per-tab last-activity keys with TTLs, and one
 process, or a keyspace-expiry listener, that publishes AFK and offline transitions). Ending a session would
 publish a "close session N" event that every process applies to its own sockets. Sticky routing is not
-required once these exist. Not needed for 300 users.
+required once these exist. Not needed for 300 users: the load check (`docs/load-check.md`) measured 300
+sockets on one process with every message delivered in under 0.1 s.
 
 ## Security
 
 - Auth: server-side sessions, opaque token in an HttpOnly cookie (ADR 0002); see Authentication above.
-- Headers: nosniff, frame denial, same-origin referrer on every response; CSP from nginx.
+- Headers: nosniff, frame denial, same-origin referrer on every response; CSP from nginx. Over TLS, add HSTS
+  in `frontend/security-headers.conf` and set `COOKIE_SECURE=true`.
+- `/api/docs` and `/api/openapi.json` are off unless `API_DOCS=true`.
+- Release security review (M10): see `docs/decisions-log.md` (M10) for what was checked and what changed.
 - The database is reachable only on the compose network.
 - uvicorn trusts `X-Forwarded-For` from any peer because only nginx can reach it on the compose network,
   and nginx overwrites that header with the real client address (never appends).

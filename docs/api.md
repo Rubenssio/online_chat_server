@@ -626,8 +626,10 @@ Effects, all in one transaction:
 
 ### Rate limits per account and per user
 Same `429 {"detail": "rate_limited"}` with `Retry-After` as the per-IP limits. Each limit has its own counter;
-every request counts, successful or not. Checked after authentication and validation (so a `401` or `422` does
-not count, and a request refused by the limit changes nothing).
+every request counts, successful or not, including ones that then fail a business rule (`403`, `404`, `409`).
+Checked after session authentication and validation (so a `401 not_authenticated` or a `422` does not count,
+and a request refused by the limit changes nothing). For sign in, a wrong password (`401 invalid_credentials`)
+does count: that is what the per-email limit is for.
 
 | What | Key | Limit |
 |---|---|---|
