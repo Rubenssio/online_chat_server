@@ -91,3 +91,9 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   most readers have 1-2 loaded. Add a small random delay before the reload if that shows (source: PR #29).
 - [S02c] A reader with more than 20 pages loaded still loses the older ones on reconnect (documented limit)
   (source: PR #29).
+- [S02d] A reload in flight when the socket drops can apply before the next `ready` and briefly show a quote from
+  a remembered edit older than an edit made offline; the `ready` reload corrects it. Quotes carry no `edited_at`,
+  so no cheap fix (source: PR #30 round 2).
+- [S02d] Two concurrent edits of one message (author in two tabs) can commit in the opposite order to their
+  `edited_at` (`func.now()` is the transaction start, the row lock comes later); the client then keeps the text
+  the server overwrote. Use `clock_timestamp()` after the lock (source: PR #30).

@@ -487,3 +487,12 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   reconnects while the history changes). Runs only when named, like `s01-jabber`.
 - [routine] PR #29: review round 1 FIX (one blocking), round 2 MERGE. Non-blocking points in `docs/followups.md`.
 
+## 2026-12-11 S02d Edits survive stale history pages
+- [routine] Fourth S02 pick: the PR #29 follow-up that a page fetched before an edit put the old text back
+  (2.5.4). User-visible, contained in one hook, no contract change.
+- [routine] Newer copy chosen by the existing `edited_at` field rather than a new version counter: no API or data
+  model change. Ties go to the page copy (the same edit).
+- [routine] Remembered edits are cleared when a reload starts (review round 1: they could be older than edits
+  whose frames were lost offline). Quotes on fetched pages are refreshed from the same pages or remembered edits.
+- [routine] Backend `edited_at` ordering under concurrent edits left as a follow-up (rare; backend change).
+- [routine] PR #30: review round 1 FIX (one blocking), round 2 MERGE. Non-blocking points in `docs/followups.md`.
