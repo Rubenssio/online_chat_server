@@ -250,8 +250,10 @@ async def commit_message(db: AsyncSession, message: Message, attachment: Attachm
 
 async def apply_edit(db: AsyncSession, message: Message, text: str) -> MessageOut:
     message.text = text
-    # The database clock, like `created_at`, so an edit can never look older than the message.
-    message.edited_at = await db.scalar(select(func.now()))
+    # The database clock, like `created_at`, so an edit can never look older than the message. Read it now,
+    # after `get_message` took the row lock, not `now()` (the transaction start): of two concurrent edits the
+    # one that commits last must carry the newer time, since clients keep the newer copy (S02d).
+    message.edited_at = await db.scalar(select(func.clock_timestamp()))
     await db.commit()
     return await message_out(db, message.id)
 
