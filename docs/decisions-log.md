@@ -387,4 +387,5 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   now also reports failed tests as annotations (PR #23). They showed a real race from M03: `load_room` read
   the room and the membership in two statements, so without a lock a room deletion committing in between gave
   `403 not_a_member` instead of `404 room_not_found`. The unlocked path now reads both in one statement.
-
+- [routine] Released v1.0.0: PR #24 dev -> main, tag on the merge commit 1b95b18. Stretch work (S01 Jabber) starts on
+  `next` from `main`.
