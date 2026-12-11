@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://chat:chat@localhost:5432/chat"
     log_level: str = "info"
+    # Generated OpenAPI pages at /api/docs. Off unless asked for: docs/api.md is the contract (M10).
+    api_docs: bool = False
 
     # Public address of the app, used in links sent by mail.
     public_url: str = "http://localhost:3080"
