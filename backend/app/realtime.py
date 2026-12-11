@@ -26,6 +26,7 @@ CLOSE_NOT_AUTHENTICATED = 4401
 CLOSE_FORBIDDEN_ORIGIN = 4403
 CLOSE_TOO_BIG = 1009
 CLOSE_TOO_SLOW = 1008
+CLOSE_TOO_MANY_SOCKETS = 4429
 # Frames waiting for one socket. Presence alone produces a handful; overflowing means the client is stuck.
 OUTBOX_LIMIT = 512
 # Timers can fire a hair early; re-checking a moment later is cheaper than reasoning about float drift.
@@ -98,6 +99,9 @@ class Realtime:
 
     def status_of(self, user_id: int) -> Status:
         return self._status.get(user_id, "offline")
+
+    def socket_count(self, user_id: int) -> int:
+        return len(self._by_user.get(user_id, ()))
 
     def connect(self, websocket: WebSocket, user_id: int, session_id: int) -> Connection:
         """Register a new tab and queue its `ready` frame. The caller starts `run_writer`."""

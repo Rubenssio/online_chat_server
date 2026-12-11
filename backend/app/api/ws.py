@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, WebSocket
 from sqlalchemy import select
 
-from app.auth import COOKIE_NAME, resolve_session
+from app.auth import COOKIE_NAME, now_utc, resolve_session, session_expired
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.models import UserSession
@@ -20,6 +20,7 @@ from app.realtime import (
     CLOSE_FORBIDDEN_ORIGIN,
     CLOSE_NOT_AUTHENTICATED,
     CLOSE_TOO_BIG,
+    CLOSE_TOO_MANY_SOCKETS,
     Connection,
     Realtime,
 )
@@ -29,6 +30,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 MAX_FRAME_BYTES = 64 * 1024
+# Tabs of one user across all browsers. Far above real use; stops one account from exhausting the server.
+MAX_SOCKETS_PER_USER = 50
+# Sessions end at once on sign-out and revocation; expiry and other deletions are noticed by this re-check.
+SESSION_RECHECK_SECONDS = 300.0
 
 
 def origin_allowed(origin: str | None, host: str | None, public_url: str) -> bool:
@@ -65,10 +70,14 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     auth, _ = resolved
 
     hub: Realtime = websocket.app.state.realtime
+    if hub.socket_count(auth.user.id) >= MAX_SOCKETS_PER_USER:
+        await websocket.close(CLOSE_TOO_MANY_SOCKETS)
+        return
     conn = hub.connect(websocket, auth.user.id, auth.session.id)
     writer = asyncio.create_task(conn.run_writer())
     conn.writer = writer
     reader = asyncio.create_task(_read_frames(websocket, hub, conn))
+    watcher = asyncio.create_task(_watch_session(conn))
     try:
         # A sign-out committed between the lookup above and `connect` did not see this socket in the hub.
         # Checking again after registering closes that gap: a later sign-out finds the socket in the hub.
@@ -82,10 +91,28 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     finally:
         hub.disconnect(conn)
         reader.cancel()
+        watcher.cancel()
         if not writer.done():
             conn.close(1000)
             await asyncio.wait({writer}, timeout=2)
             writer.cancel()
+
+
+async def _watch_session(conn: Connection) -> None:
+    """Close the socket (4401) once its session has expired or no longer exists."""
+    while True:
+        await asyncio.sleep(SESSION_RECHECK_SECONDS)
+        try:
+            async with get_sessionmaker()() as db:
+                session = await db.get(UserSession, conn.session_id)
+            valid = session is not None and not session_expired(session, get_settings(), now_utc())
+        except Exception:
+            # A database hiccup must not sign anyone out; try again next round.
+            logger.exception("WebSocket session re-check failed (user %s)", conn.user_id)
+            continue
+        if not valid:
+            conn.close(CLOSE_NOT_AUTHENTICATED)
+            return
 
 
 async def _read_frames(websocket: WebSocket, hub: Realtime, conn: Connection) -> None:
