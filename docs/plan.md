@@ -88,3 +88,7 @@ Requirement IDs refer to `docs/requirements.md`.
     chat account is bounced. Runs in CI after the ban check.
     Done 2026-12-11: PR #33; live runs and CI PASS (stored copies carry the delay stamp, bounce is
     `service-unavailable`), review MERGE.
+  - [ ] S02h Account deletion racing the same user's other tab (2.1.5, 3.6; follow-up from PR #18): a room joined or
+    created in another tab just before the deletion locks is no longer missed (its members get `room_changed`, a
+    created room's files are removed), and a join or creation that loses the race answers `401` instead of a
+    foreign-key `500` (or a misleading `409 room_name_taken`).

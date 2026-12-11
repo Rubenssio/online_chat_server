@@ -18,7 +18,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [M05] (already done: the reload bumps the generation again when it applies) `useRoomMessages`: an older-page load that starts while a newest-page reload is in flight can still be
   accepted; bump the generation again when the reload applies its result (source: PR #10 round 2).
 - [post-1.0] `_error` helper is repeated in contacts, dialogs, messages and rooms modules (source: PR #12).
-- [M07] Sidebar dialog list is not refetched for messages from already listed peers, so `last_message_id` and
+- [M07] (already done in M08: `ContactsContext` bumps the dialog on each message) Sidebar dialog list is not refetched for messages from already listed peers, so `last_message_id` and
   the "Other dialogs" order go stale until a reconnect or contact change; update from the frame when unread
   indicators land (source: PR #12 round 2).
 - [post-1.0] Upload cancelled mid-copy leaves the stored file until the next startup sweep (the thread copy
@@ -32,7 +32,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   (source: PR #16).
 - [post-1.0] `unread.py` raises `HTTPException` directly instead of an `_error` helper; fold into the shared helper
   (source: PR #16).
-- [post-1.0] Account deletion reads the user's room list before locking: a room joined or created in another tab
+- [post-1.0] (done in S02h) Account deletion reads the user's room list before locking: a room joined or created in another tab
   during the deletion gets no `room_changed`, and a join/create losing that race answers 500 to the deleting
   user's own tab (source: PR #18).
 - [post-1.0] Account deletion racing `DELETE /api/rooms/{id}` on a room the user wrote in can deadlock (both
