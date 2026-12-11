@@ -147,7 +147,7 @@ function Federation({ status, rate }: { status: XmppStatus; rate: Map<string, Ra
                 const r = rate.get(t.remote);
                 return (
                   <TableRow key={t.remote}>
-                    <TableCell>{t.remote}</TableCell>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>{t.remote}</TableCell>
                     <TableCell align="right">{t.messages_in}</TableCell>
                     <TableCell align="right">{t.messages_out}</TableCell>
                     <TableCell align="right">

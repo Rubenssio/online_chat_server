@@ -287,6 +287,9 @@ async def run(args: argparse.Namespace) -> bool:
         )
         if args.verbose:
             print(json.dumps(t_after, indent=2))
+        if args.hold > 0:
+            print(f"Holding {2 * args.clients} clients connected for {args.hold:.0f} s ...")
+            await asyncio.sleep(args.hold)
     finally:
         if not args.keep:
             await unregister_all(b_clients)
@@ -312,6 +315,12 @@ def main() -> None:
     parser.add_argument("--admin-url", default="http://xmpp:5280")
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--keep", action="store_true", help="keep the seeded users and B accounts")
+    parser.add_argument(
+        "--hold",
+        type=float,
+        default=0,
+        help="seconds to stay connected after the checks (to watch the dashboard)",
+    )
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.ERROR)
