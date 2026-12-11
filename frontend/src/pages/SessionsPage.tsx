@@ -18,6 +18,8 @@ import {
 import { apiRequest, errorMessage } from "../api/client";
 import { isSessionList, type SessionInfo } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { ChatLayout } from "../components/ChatLayout";
+import { usePageTitle } from "../components/usePageTitle";
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -26,6 +28,7 @@ function formatTime(iso: string): string {
 
 /** Active sessions with browser and IP; sign out any one of them (2.2.4). */
 export function SessionsPage() {
+  usePageTitle("Sessions");
   const { markSignedOut } = useAuth();
   const navigate = useNavigate();
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
@@ -67,63 +70,65 @@ export function SessionsPage() {
   }
 
   return (
-    <Paper sx={{ p: 3, maxWidth: 960, mx: "auto", mt: 4 }}>
-      <Typography variant="h5" component="h1" gutterBottom>
-        Active sessions
-      </Typography>
-      <Typography sx={{ mb: 2 }}>
-        Every browser where you are signed in. Signing out one session does not affect the others.
-      </Typography>
-      <div role="status" aria-live="polite">
-        {notice && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {notice}
+    <ChatLayout>
+      <Paper sx={{ p: 3 }}>
+        <Typography variant="h5" component="h1" gutterBottom>
+          Active sessions
+        </Typography>
+        <Typography sx={{ mb: 2 }}>
+          Every browser where you are signed in. Signing out one session does not affect the others.
+        </Typography>
+        <div role="status" aria-live="polite">
+          {notice && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              {notice}
+            </Alert>
+          )}
+        </div>
+        {error && (
+          <Alert severity="error" role="alert" sx={{ mb: 2 }}>
+            {error}
           </Alert>
         )}
-      </div>
-      {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
-      {sessions === null && !error && <Typography>Loading sessions…</Typography>}
-      {sessions && (
-        <TableContainer>
-          <Table aria-label="Active sessions">
-            <TableHead>
-              <TableRow>
-                <TableCell>Browser</TableCell>
-                <TableCell>IP address</TableCell>
-                <TableCell>Signed in</TableCell>
-                <TableCell>Last active</TableCell>
-                <TableCell>Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {sessions.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell title={s.user_agent}>
-                    {s.browser} {s.current && <Chip size="small" color="primary" label="This browser" />}
-                  </TableCell>
-                  <TableCell>{s.ip ?? "unknown"}</TableCell>
-                  <TableCell>{formatTime(s.created_at)}</TableCell>
-                  <TableCell>{formatTime(s.last_seen_at)}</TableCell>
-                  <TableCell>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => void revoke(s)}
-                      aria-label={`Sign out ${s.browser}${s.current ? " (this browser)" : ""}, IP ${s.ip ?? "unknown"}`}
-                    >
-                      Sign out
-                    </Button>
-                  </TableCell>
+        {sessions === null && !error && <Typography>Loading sessions…</Typography>}
+        {sessions && (
+          <TableContainer>
+            <Table aria-label="Active sessions">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Browser</TableCell>
+                  <TableCell>IP address</TableCell>
+                  <TableCell>Signed in</TableCell>
+                  <TableCell>Last active</TableCell>
+                  <TableCell>Actions</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
-    </Paper>
+              </TableHead>
+              <TableBody>
+                {sessions.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell title={s.user_agent}>
+                      {s.browser} {s.current && <Chip size="small" color="primary" label="This browser" />}
+                    </TableCell>
+                    <TableCell>{s.ip ?? "unknown"}</TableCell>
+                    <TableCell>{formatTime(s.created_at)}</TableCell>
+                    <TableCell>{formatTime(s.last_seen_at)}</TableCell>
+                    <TableCell>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => void revoke(s)}
+                        aria-label={`Sign out ${s.browser}${s.current ? " (this browser)" : ""}, IP ${s.ip ?? "unknown"}`}
+                      >
+                        Sign out
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Paper>
+    </ChatLayout>
   );
 }

@@ -187,7 +187,7 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
           Jump to newest
         </Button>
       )}
-      <Box role="status" aria-live="polite" sx={VISUALLY_HIDDEN}>
+      <Box role="status" aria-live="polite" aria-label="New messages" sx={VISUALLY_HIDDEN}>
         <span key={announcement.seq}>{announcement.text}</span>
       </Box>
       {readOnly ? (

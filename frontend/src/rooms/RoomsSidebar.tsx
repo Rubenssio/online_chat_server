@@ -69,9 +69,15 @@ export function RoomsSidebar({ compact = false, currentId }: { compact?: boolean
 
   return (
     <>
-      <Accordion expanded={expanded} onChange={(_, open) => setExpanded(open)} disableGutters>
+      {/* MUI wraps the summary button in an h3; make that the h2 so heading levels stay in order. */}
+      <Accordion
+        expanded={expanded}
+        onChange={(_, open) => setExpanded(open)}
+        disableGutters
+        slotProps={{ heading: { component: "h2" } }}
+      >
         <AccordionSummary aria-controls="rooms-panel" id="rooms-header" expandIcon={<span aria-hidden="true">▾</span>}>
-          <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>
+          <Typography component="span" variant="subtitle1" sx={{ fontWeight: 600 }}>
             Rooms
           </Typography>
           {/* Still visible when the list is collapsed inside a room (4.1.1). */}

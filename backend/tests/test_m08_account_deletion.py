@@ -49,6 +49,7 @@ from tests.test_m03_rooms import (
     invite,
     join,
     joined,
+    leave,
     make_admin,
     member_list,
     my_room_ids,
@@ -473,6 +474,44 @@ async def test_2_1_5_other_rooms_get_room_changed(app: FastAPI, make_client: Cli
         expect(await delete_account(alice), 204)
         await assert_gets(bob_ws, changed(general["id"]), not_=(changed(core["id"]),))
         await assert_gets(carol_ws, changed(general["id"]), changed(core["id"]))
+
+
+async def test_2_1_5_rooms_that_banned_or_invited_the_user_get_room_changed(
+    app: FastAPI, make_client: ClientFactory
+) -> None:
+    """M08 follow-up: rooms where the user was only banned or invited (not a member) also get room_changed,
+    so their admins' Banned users and Invitations tabs refresh."""
+    alice, bob, carol = await people(make_client, "alice", "bob", "carol")
+    lobby = await create_room(bob, "lobby")
+    core = await create_room(carol, "core", visibility="private")
+    await joined(alice, lobby["id"])
+    expect(await ban(bob, lobby["id"], alice.id), 204)
+    expect(await invite(carol, core["id"], "alice"), 204)
+
+    async with open_ws(app, bob.http) as bob_ws, open_ws(app, carol.http) as carol_ws:
+        await ready_all(bob_ws, carol_ws)
+        expect(await delete_account(alice), 204)
+        await assert_gets(bob_ws, changed(lobby["id"]))
+        await assert_gets(carol_ws, changed(core["id"]))
+
+
+async def test_2_1_5_rooms_where_the_user_banned_someone_get_room_changed(
+    app: FastAPI, make_client: ClientFactory
+) -> None:
+    """M08 follow-up: a ban placed by the user as admin shows "banned by"; after the user left the room and
+    deleted the account, the room still gets room_changed (banned_by becomes null)."""
+    alice, bob, carol = await people(make_client, "alice", "bob", "carol")
+    lobby = await create_room(bob, "lobby")
+    await joined(alice, lobby["id"])
+    await joined(carol, lobby["id"])
+    expect(await make_admin(bob, lobby["id"], alice.id), 204)
+    expect(await ban(alice, lobby["id"], carol.id), 204)
+    expect(await leave(alice, lobby["id"]), 204)
+
+    async with open_ws(app, bob.http) as bob_ws:
+        await ready_all(bob_ws)
+        expect(await delete_account(alice), 204)
+        await assert_gets(bob_ws, changed(lobby["id"]))
 
 
 # --- contacts and dialogs ------------------------------------------------------------------------

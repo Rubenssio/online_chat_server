@@ -38,8 +38,9 @@ Requirement IDs refer to `docs/requirements.md`.
 - [x] M08 Account deletion and consistency (v0.9.0). 2.1.5, 2.4.6, 3.6. Cascades, audit of membership,
   bans, file access and role rules with tests for each.
   Done 2026-12-11: PR #18; 912 backend + 101 UI tests, e2e with two browsers through nginx (8 checks).
-- [ ] M09 UI and accessibility pass (v0.10.0). Section 4 and Appendix A wireframes. Layout, accordion
+- [x] M09 UI and accessibility pass (v0.10.0). Section 4 and Appendix A wireframes. Layout, accordion
   sidebar, a11y audit, Playwright end-to-end suite with screenshots reviewed.
+  Done 2026-12-11: PR #20; 914 backend + 114 UI tests, axe-core clean on 16 screens, e2e suite `run-all.sh` (9 scenarios).
 - [ ] M10 Hardening and release (v1.0.0). Security review, load check (300 WebSocket clients, a room with
   10,000 messages, 1000 members), traceability audit of every requirement ID, final README, verify a clean
   clone runs with `docker compose up`, tag v1.0.0 on `main`.

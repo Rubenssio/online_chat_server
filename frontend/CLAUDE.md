@@ -11,7 +11,14 @@ The why and the gotchas.
 - Vitest runs with `globals: false`: import `describe/it/expect/vi` from `vitest`, and call `cleanup()`
   in `afterEach` (Testing Library cannot auto-register it without globals).
 - nginx config lives in `nginx.conf`. A `location` with its own `add_header` drops the server-level
-  headers, so security headers are repeated in such blocks. Keep them in sync.
+  headers, so such blocks `include` `security-headers.conf` again. Edit headers only in that file.
+- File downloads (`/api/attachments/...`) carry two CSP headers: nginx's and the backend's stricter
+  `default-src 'none'; sandbox`. Browsers enforce both, so the stricter one wins; that is intended.
+- Pages are lazy-loaded (`React.lazy` in `App.tsx`), and `vite.config.ts` splits `mui` and `vendor` chunks.
+  Unit tests wait up to 3 s in `findBy*` (`src/test/setup.ts`) because the first lazy import is slow in jsdom.
+- Wide vs narrow layout is `useMediaQuery(theme.breakpoints.down("md"))`. jsdom has no `matchMedia`, so
+  unit tests see the wide layout; stub `matchMedia` to test the narrow one (see `layout.test.tsx`).
+- Focus rings come from the theme (`main.tsx`): keep them when restyling buttons, links or inputs.
 - End-to-end tests use Playwright in Docker (`mcr.microsoft.com/playwright:<ver>-noble`) against
   `http://web/` on the compose network; see the Commands section in the root CLAUDE.md.
 - `src/test/setup.ts` installs `FakeWebSocket` (`src/test/fakeWebSocket.ts`) globally, so no test opens a

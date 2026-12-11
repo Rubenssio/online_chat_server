@@ -116,7 +116,9 @@ try {
   check(true, "revoking another session keeps this one");
 
   // 2.1.4 password change on the profile page.
-  await pageA.getByRole("link", { name: /^Profile/ }).click();
+  // M09: Profile is a menu in the top bar ("Profile ▾" -> Profile).
+  await pageA.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Profile" }).click();
+  await pageA.getByRole("menu", { name: "Profile menu" }).getByRole("menuitem", { name: "Profile" }).click();
   await pageA.getByLabel("Current password").fill("second-pass-2");
   await pageA.getByLabel(/^New password/).fill("third-pass-3");
   await pageA.getByLabel("Confirm new password").fill("third-pass-3");

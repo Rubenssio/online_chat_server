@@ -7,6 +7,7 @@ import { ApiError, errorMessage } from "../api/client";
 import { contactsApi, type Dialog, type DialogState } from "../api/contacts";
 import { ChatLayout } from "../components/ChatLayout";
 import { PresenceIndicator } from "../components/PresenceIndicator";
+import { usePageTitle } from "../components/usePageTitle";
 import { RoomsSidebar } from "../rooms/RoomsSidebar";
 import { ContactsSidebar } from "../contacts/ContactsSidebar";
 import { useContacts } from "../contacts/ContactsContext";
@@ -32,9 +33,13 @@ export function DialogPage({ meId }: { meId: number }) {
 }
 
 function Missing() {
+  usePageTitle("Dialog not available");
   return (
     <ChatLayout>
       <Paper sx={{ p: 3 }}>
+        <Typography variant="h5" component="h1" gutterBottom>
+          Dialog not available
+        </Typography>
         <Alert severity="info" role="alert">
           This user does not exist.
         </Alert>
@@ -55,6 +60,7 @@ function DialogView({ peerId, meId }: { peerId: number; meId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<"remove" | "ban" | null>(null);
+  usePageTitle(dialog ? dialog.peer.username : null);
 
   const load = useCallback(async () => {
     try {

@@ -75,7 +75,7 @@ export function MembersPanel({ room, members, meId }: { room: Room; members: Mem
               <Button
                 size="small"
                 sx={{ minWidth: 0, px: 0.75, py: 0, fontSize: "0.75rem" }}
-                aria-label={`Add ${member.username} as a friend`}
+                aria-label={`Add friend (${member.username})`}
                 onClick={() => void addFriend(member)}
               >
                 Add friend
