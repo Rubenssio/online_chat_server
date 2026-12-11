@@ -347,3 +347,8 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Test-writer wrote `m09-ui.mjs` (205 checks, axe-core on 16 screens) from the requirements and the
   new UI contract, without reading `src/`. Its contract gaps went into `docs/ui-contract.md`. Two of its
   checks were adjusted: autofocus pages, and waiting for React before reading the unfocused style.
+- [routine] Review of PR #20: round 1 MERGE with 6 non-blocking findings, all fixed (error boundary for lazy
+  pages, no wide-layout flash on phones, username in the phone menu, oldest id from the unfiltered page, two
+  missing tests). Round 2 MERGE; fixed its layout-remount finding (the boundary resets on navigation instead
+  of being keyed by path). A one-off Vitest failure went to `docs/followups.md`.
+- [routine] Released v0.10.0: PR #21 dev -> main, tag on the merge commit 2eba250.
