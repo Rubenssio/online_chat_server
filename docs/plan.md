@@ -62,3 +62,6 @@ Requirement IDs refer to `docs/requirements.md`.
     the "admin link hidden" test waits for that request. Also: an `/api/unread` load answered after a newer one is
     dropped (the cause of the intermittent unread test), and e2e `s01-jabber.mjs` can rerun on a used database.
     Done 2026-12-11: PR #28; Vitest 133/133, e2e `s01-jabber` and `m09-ui` (axe) pass, review MERGE.
+  - [ ] S02c A chat reconnect keeps the older history the reader has loaded (4.2; follow-up from PR #10):
+    after `ready` the hook reloads the whole loaded window page by page (up to 1000 messages) instead of only the
+    newest page, so a reader scrolled far up keeps their place; overlapping reloads apply only the newest.

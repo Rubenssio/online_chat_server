@@ -46,6 +46,7 @@ attachments, moderation. Built unattended by Claude sessions, one milestone per 
 - E2E suite (stack must be up; ~8 min, scenarios start 30 s apart because of the register rate limit):
   `docker run --rm --network online-chat-server_default --user 1000:1000 -e HOME=/tmp -e npm_config_cache=/tmp/npm -v $C/frontend/e2e:/e2e:ro -v $C/.local/shots:/out mcr.microsoft.com/playwright:v1.49.0-noble sh /e2e/run-all.sh`
   Append scenario names (`m09-ui.mjs`) to run only those. `m09-ui.mjs` runs axe-core on every screen.
+  `s02c-reconnect.mjs` (branch `next`) drops the socket on demand and runs only when named.
 - Load check (stack must be up; seeds and deletes its own data): `docker compose -f $C/compose.yaml --profile test run --rm backend-test python -m loadtest.load_check`
 - Jabber federation check (branch `next`, stack up; 50+50 clients, `--hold 60` keeps them for the dashboard):
   `docker compose -f $C/compose.yaml --profile test run --rm backend-test python -m loadtest.xmpp_check`.

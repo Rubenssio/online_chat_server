@@ -36,7 +36,7 @@ Every requirement ID in `docs/requirements.md` needs at least one test. Mileston
 | 3.3 Persistence | `test_m04_messages.py` (`test_2_5_6_messages_persist_across_sessions`, paging); `test_m04_internals.py` | M04 |
 | 3.6 Reliability (messages vs bans) | `test_m04_internals.py::test_3_6_a_send_waits_for_a_ban_in_progress_and_is_then_refused` | M04 |
 | 2.4.6 / 2.4.8 for messages | `test_m04_messages.py` (`test_2_4_6_room_deletion_deletes_its_messages`, `test_2_4_8_*`: non-members, left, removed and banned users lose access); `test_m04_realtime.py::test_2_4_8_former_members_get_no_message_frames`; `test_m04_internals.py::test_2_4_6_*` | M04 |
-| 4.2 Chat window behavior | `messages.test.tsx` (infinite scroll and autoscroll); e2e (older pages on scroll, view kept, no forced autoscroll, follows at bottom) | M04 |
+| 4.2 Chat window behavior | `messages.test.tsx` (infinite scroll and autoscroll); `reconnect.test.tsx` (reconnect keeps loaded history, S02c); e2e (older pages on scroll, view kept, no forced autoscroll, follows at bottom) | M04 |
 | 4.3 Message composition | `messages.test.tsx` (multiline, emoji, reply; attachments since M06); e2e | M04 |
 | 4.5 Admin UI: delete messages | `messages.test.tsx` (admin deletes through a modal); e2e screenshot `m04-delete-dialog.png` | M04 |
 | 2.3.1 Friend list | `backend/tests/test_m05_contacts.py` (`test_2_3_1_*`: empty, symmetric, ordered); `frontend/src/contacts/contacts.test.tsx` (friends with presence, sidebar); e2e `frontend/e2e/m05-contacts.mjs` | M05 |
