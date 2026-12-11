@@ -679,11 +679,22 @@ no cookie.
   fine). `422` when a field is missing, not a string, or too long (128; `ip` 64).
 - `POST /internal/xmpp/user-exists` body `{"username": str}`. `200 {}` when a chat user with that
   username (case-insensitive) exists, else `404 user_not_found`.
+- `POST /internal/xmpp/may-contact` body `{"sender": str, "recipient": str}` (S02a): XMPP local parts,
+  matched case-insensitively against chat usernames (each a string of at most 128 characters, else `422`).
+  `200 {"allowed": false}` when both are chat users and either has banned the other (user-to-user ban,
+  2.3.5), in either direction. Otherwise `200 {"allowed": true}`: no ban, the same user on both sides, or
+  either name is not a chat user (nobody to ban; Prosody handles unknown recipients itself). Friendship
+  is not required (2.3.6 is not applied over XMPP, ADR 0006). Not rate limited: Prosody asks once per
+  stanza between two chat accounts.
 
 The backend also calls Prosody (`POST :5280/chat_admin/end-user {"username", "purge"}`, same secret, best
 effort, after the commit): on account deletion it closes the user's Jabber sessions and deletes their Jabber
 data; after a password reset, which signs out every browser, it closes the Jabber sessions too. A password
 change keeps other sessions (as in M01), Jabber ones included.
+After a user ban is committed (`POST /api/user-bans`, S02a) it calls `POST :5280/chat_admin/ban
+{"a": username, "b": username}` (lowercased, best effort, in the background): Prosody removes each user from
+the other's Jabber contact list, as the ban ends the friendship. `app.state.xmpp_admin.ban(a, b)` is that
+call; it never raises. Unbanning restores nothing on either side.
 
 ### `GET /api/xmpp` (auth)
 How to connect with a Jabber client:
