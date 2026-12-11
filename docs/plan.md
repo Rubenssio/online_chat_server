@@ -82,3 +82,7 @@ Requirement IDs refer to `docs/requirements.md`.
     place on screen instead of moving.
     Done 2026-12-11: PR #32; Vitest 155/155 (new test fails on the old code), new e2e `s02f-anchor` (fails on the
     old code, moved 264 px), m04/m06/m07/m09/s02c pass, review MERGE.
+  - [ ] S02g Offline delivery across federation is checked (requirement 6 with 2.5.6; follow-up from PR #25): a
+    new `loadtest.xmpp_offline_check` sends a Jabber message from A to a signed-out user on B and from B to a
+    signed-out chat user on A, and checks each arrives when the recipient signs in; a message to a name with no
+    chat account is bounced. Runs in CI after the ban check.

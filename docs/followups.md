@@ -43,7 +43,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [S01] (done in S02a: bans apply; friends-only deliberately not) Web user bans and the friends-only rule
   (2.3.5, 2.3.6) do not govern XMPP between two chat accounts: a banned user can still message over Jabber. Cheap partial fix: a Prosody hook on messages and subscription
   requests between two local users that asks the backend about a ban (source: PR #25 review).
-- [S01] No test of offline delivery between A and B (message to an offline Jabber user, delivered on next
+- [S01] (done in S02g: `loadtest/xmpp_offline_check.py`) No test of offline delivery between A and B (message to an offline Jabber user, delivered on next
   sign-in) (source: PR #25 review).
 - [S01] Jabber conversations are not bridged into web dialogs and rooms; web friendships and user bans do not
   govern XMPP (source: ADR 0006).
