@@ -56,3 +56,9 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   message is deleted in a chat with unread messages": 1 of 4 full runs on S01b, 0 of 6 runs of the file alone.
   It counts exact `GET /api/unread` calls after the socket event; under load a second refetch (likely `ready`) lands
   first. Make it assert the final count only, or count calls after a baseline (source: S01b).
+- [S01] Jabber admin page: "Refresh now" during an auto-refresh can let an older snapshot replace a newer one
+  (add a request counter); polling continues on 401 (stop like on 403); the pause button has both
+  `aria-pressed` and a changing label (keep one) (source: PR #26).
+- [S01] UI tests: "admin link is not shown to other users" does not wait for `/api/xmpp` to answer; the profile
+  page fetches `/api/xmpp` twice (header and page; a small context would share it); no automated test of the
+  Lua `user_id = false` marker (source: PR #26).
