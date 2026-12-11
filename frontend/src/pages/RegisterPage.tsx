@@ -7,10 +7,12 @@ import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { FormPage } from "../components/FormPage";
 import { validateEmail, validatePassword, validateUsername } from "./validation";
+import { usePageTitle } from "../components/usePageTitle";
 
 type Errors = Partial<Record<"email" | "username" | "password" | "confirm", string>>;
 
 export function RegisterPage() {
+  usePageTitle("Register");
   const { register } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");

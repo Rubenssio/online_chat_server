@@ -6,8 +6,10 @@ import { Alert, Button, Checkbox, FormControlLabel, Link, Stack, TextField } fro
 import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { FormPage } from "../components/FormPage";
+import { usePageTitle } from "../components/usePageTitle";
 
 export function SignInPage() {
+  usePageTitle("Sign in");
   const { state, signIn } = useAuth();
   const notice = state.status === "anonymous" ? state.notice : undefined;
   const navigate = useNavigate();

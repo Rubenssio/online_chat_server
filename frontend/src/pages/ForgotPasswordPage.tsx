@@ -7,8 +7,10 @@ import { apiRequest, errorMessage } from "../api/client";
 import { isForgotResponse } from "../api/types";
 import { FormPage } from "../components/FormPage";
 import { validateEmail } from "./validation";
+import { usePageTitle } from "../components/usePageTitle";
 
 export function ForgotPasswordPage() {
+  usePageTitle("Forgot password");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ mailbox: string | null } | null>(null);

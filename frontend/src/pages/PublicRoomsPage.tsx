@@ -20,11 +20,13 @@ import { errorMessage } from "../api/client";
 import { roomsApi, type Room } from "../api/rooms";
 import { ChatLayout } from "../components/ChatLayout";
 import { useRooms } from "../rooms/RoomsContext";
+import { usePageTitle } from "../components/usePageTitle";
 
 const PAGE = 50;
 
 /** Public room catalog with search (2.4.3); join any public room unless banned. */
 export function PublicRoomsPage() {
+  usePageTitle("Public rooms");
   const navigate = useNavigate();
   const { reload } = useRooms();
   const [query, setQuery] = useState("");
