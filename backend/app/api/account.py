@@ -127,7 +127,9 @@ async def _lock_rooms_and_user(db: AsyncSession, me: int) -> list[Room] | None:
     another tab can commit in between; once the user row is locked no new membership can (its insert needs
     a key-share lock on that row), so the list is read again and, if it grew, everything is released and
     taken again. Locking the new rooms now would break the lock order (rooms before users) and could deadlock
-    with a join that holds its room and waits for the user row.
+    with a join that holds its room and waits for the user row. No cap is needed: each retry needs another
+    join or creation by this user to commit in the short window between the list read and the user lock, and
+    a join of a room already in the list adds nothing (each room can be joined once).
     """
     while True:
         # One deletion at a time: two deletions cascade through each other's rows (a mutual ban, a shared

@@ -111,3 +111,5 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   CI is unaffected (source: PR #33).
 - [S02g] Server B keeps accounts left by interrupted federation check runs (`xmpp_b_<run>_N`); nothing removes old
   ones by name pattern (source: PR #33).
+- [S02h] Sign-in (`start_session`) inserts a session row without holding the user row, so a sign-in racing the
+  same account's deletion can still fail with a foreign-key 500 (pre-existing) (source: PR #34).

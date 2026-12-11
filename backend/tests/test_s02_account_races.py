@@ -48,7 +48,10 @@ def after_read(monkeypatch: pytest.MonkeyPatch, call: int, step: Callable[[], Aw
 
 async def wait_for_lock_wait() -> None:
     """Until some database session waits on a lock (the racing request has reached the user row)."""
-    query = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+    query = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
     async with get_engine().connect() as conn:
         for _ in range(250):  # 5 s; polling the database, nothing to wait on in-process
             if await conn.scalar(query):
