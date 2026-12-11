@@ -115,8 +115,8 @@ or removal (`FOR UPDATE`) waits for them and they wait for it, so nobody posts a
 After the commit the server pushes the message (`message_created`, `message_updated`, `message_deleted`)
 to the sockets of the room's members as of that moment. Unlike room hints these frames carry data, which
 is safe because the recipient list is computed after the commit from the membership table. The frontend
-places messages by id, and reloads the newest page after every reconnect (frames sent while the socket was
-down are lost). Offline users read what they missed from history when they next open the room (2.5.6).
+places messages by id, and after every reconnect reloads every page the reader had loaded, newest first, up to
+20 pages (frames sent while the socket was down are lost; S02c keeps a reader scrolled far up in place). Offline users read what they missed from history when they next open the room (2.5.6).
 
 ## Contacts and dialogs (M05)
 
