@@ -38,3 +38,7 @@ The why and the gotchas.
 - `useChatMessages` passes every fetched page through `freshen`: a page fetched before a deletion or edit that
   arrived by frame must not bring the old copy back. Edits win by `edited_at`, deletions by remembered id.
   The remembered edits are cleared when a reload starts: frames lost while offline make them possibly stale.
+- `ChatView` keeps the reader's place itself (`keepPlace`): at the bottom it follows new messages; scrolled up it
+  remembers the first visible messages' offsets (after every scroll and layout) and restores them after any
+  change to the list, and on resize of the list (late images). Browser `overflow-anchor` is off so the two never
+  fight. e2e `s02f-anchor.mjs` checks it in a real browser (runs only when named).

@@ -24,6 +24,34 @@ const VISUALLY_HIDDEN = {
   whiteSpace: "nowrap",
 } as const;
 
+/** How many of the first visible messages are remembered, so a deleted one can be replaced by the next. */
+const ANCHOR_COUNT = 5;
+
+type Anchor = { id: number; offset: number };
+
+/**
+ * The first visible messages of the scroller and their distance from its top. Messages are in document order,
+ * so a binary search finds the first one whose bottom is below the top edge without measuring all of them.
+ */
+function measureAnchor(el: HTMLElement): Anchor[] {
+  const items = el.querySelectorAll<HTMLElement>("li[data-message-id]");
+  const top = el.getBoundingClientRect().top;
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    const item = items[mid];
+    if (item && item.getBoundingClientRect().bottom <= top) low = mid + 1;
+    else high = mid;
+  }
+  const out: Anchor[] = [];
+  for (let i = low; i < items.length && out.length < ANCHOR_COUNT; i++) {
+    const item = items[i];
+    if (item) out.push({ id: Number(item.dataset.messageId), offset: item.getBoundingClientRect().top - top });
+  }
+  return out;
+}
+
 type Props = {
   target: ChatTarget;
   meId: number;
@@ -54,24 +82,48 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const stickOnce = useRef(false);
-  const previous = useRef<{ first: number | null; last: number | null; height: number }>({ first: null, last: null, height: 0 });
+  const list = useRef<HTMLOListElement>(null);
+  // Where the first visible messages sat on screen, measured after every scroll and every layout.
+  const anchor = useRef<Anchor[]>([]);
+  const shown = useRef(false);
 
-  // Keep the view steady when older messages are added above, follow new ones only at the bottom (4.2).
+  /** Put the view back where the reader left it: at the bottom, or with the first visible message in place (4.2). */
+  function keepPlace() {
+    const el = scroller.current;
+    if (!el) return;
+    if (atBottom.current || stickOnce.current) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      const top = el.getBoundingClientRect().top;
+      for (const saved of anchor.current) {
+        const item = el.querySelector(`li[data-message-id="${saved.id}"]`);
+        if (!item) continue; // deleted meanwhile: the next one keeps the place
+        el.scrollTop += item.getBoundingClientRect().top - top - saved.offset;
+        break;
+      }
+    }
+    anchor.current = measureAnchor(el);
+  }
+
+  // Follow new messages only at the bottom; otherwise nothing the reader sees moves when messages are added,
+  // edited or deleted above it (older pages, live frames, a reconnect reload).
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const first = messages[0]?.id ?? null;
-    const last = messages.at(-1)?.id ?? null;
-    const before = previous.current;
-    const prepended = before.first !== null && first !== null && first < before.first && last === before.last;
-    if (prepended) {
-      el.scrollTop += el.scrollHeight - before.height;
-    } else if (atBottom.current || stickOnce.current || before.last === null) {
-      el.scrollTop = el.scrollHeight;
-      stickOnce.current = false;
-    }
-    previous.current = { first, last, height: el.scrollHeight };
+    if (!shown.current && messages.length > 0) atBottom.current = true; // a chat opens at its newest message
+    shown.current = messages.length > 0;
+    keepPlace();
+    stickOnce.current = false;
   }, [messages]);
+
+  // Images load late and change heights without a render; keep the place then too.
+  useEffect(() => {
+    const items = list.current;
+    if (!items || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => keepPlace());
+    observer.observe(items);
+    return () => observer.disconnect();
+  }, []);
 
   // Screen readers hear messages from others as they arrive; history loads are not announced.
   useEffect(
@@ -91,6 +143,7 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_SLACK_PX;
     atBottom.current = bottom;
     setShowJump(!bottom);
+    anchor.current = measureAnchor(el);
     if (el.scrollTop < TOP_TRIGGER_PX && hasMore && !loadingOlder) void loadOlder();
   }
 
@@ -100,6 +153,7 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
     el.scrollTop = el.scrollHeight;
     atBottom.current = true;
     setShowJump(false);
+    anchor.current = measureAnchor(el);
   }
 
   async function send(text: string, replyToId: number | null, outgoing?: Outgoing) {
@@ -124,7 +178,7 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
           height: { xs: "60vh", md: "calc(100vh - 380px)" },
           minHeight: 280,
           overflowY: "auto",
-          // Scroll position is managed here; browser scroll anchoring would adjust it a second time.
+          // Scroll position is managed here (keepPlace); browser scroll anchoring would adjust it a second time.
           overflowAnchor: "none",
           p: 1,
           "&:focus-visible": { outline: 2, outlineColor: "primary.main", outlineOffset: -2 },
@@ -159,7 +213,7 @@ export function ChatView({ target: requested, meId, canModerate, readOnlyNotice 
             {chat.error}
           </Alert>
         )}
-        <Box component="ol" aria-label="Messages" sx={{ m: 0, p: 0 }}>
+        <Box component="ol" ref={list} aria-label="Messages" sx={{ m: 0, p: 0 }}>
           {messages.map((message) => (
             <MessageItem
               key={message.id}

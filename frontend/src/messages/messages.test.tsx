@@ -380,6 +380,30 @@ describe("infinite scroll and autoscroll (4.2)", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Jump to newest" }));
     expect(region.scrollTop).toBe(1200);
   });
+
+  it("keeps the first visible message in place when a message above it is deleted (S02f)", async () => {
+    api(Array.from({ length: 10 }, (_, i) => msg(i + 1)));
+    renderApp("/rooms/10");
+    await screen.findByText("message 10");
+    const socket = await socketReady();
+    const region = screen.getByRole("region", { name: "Message history" });
+    // A fake layout: every message is 100 px tall, the region's top is at 0, and nothing else takes space.
+    const rows = () => Array.from(region.querySelectorAll<HTMLElement>("li[data-message-id]"));
+    const sizes = { scrollHeight: 1000, clientHeight: 400 };
+    fakeGeometry(region, sizes);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const index = rows().indexOf(this);
+      const top = index < 0 ? 0 : index * 100 - region.scrollTop;
+      return { top, bottom: index < 0 ? 0 : top + 100, left: 0, right: 0, width: 0, height: 0, x: 0, y: top } as DOMRect;
+    });
+
+    region.scrollTop = 450; // message 5 is the first visible one, half of it above the edge
+    fireEvent.scroll(region);
+    sizes.scrollHeight = 900;
+    act(() => socket.serverSend({ type: "message_deleted", room_id: 10, peer_id: null, message_id: 2 }));
+    await waitFor(() => expect(screen.queryByText("message 2")).not.toBeInTheDocument());
+    expect(region.scrollTop).toBe(350);
+  });
 });
 
 describe("attachments (2.6.1-2.6.3, 4.3)", () => {
