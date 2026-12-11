@@ -20,6 +20,7 @@ import { UnreadProvider } from "./unread/UnreadContext";
 // Pages other than sign-in/register load on demand, so the first screen downloads less.
 const ContactsPage = lazy(() => import("./pages/ContactsPage").then((m) => ({ default: m.ContactsPage })));
 const DialogPage = lazy(() => import("./pages/DialogPage").then((m) => ({ default: m.DialogPage })));
+const JabberAdminPage = lazy(() => import("./pages/JabberAdminPage").then((m) => ({ default: m.JabberAdminPage })));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })));
 const PrivateRoomsPage = lazy(() => import("./pages/PrivateRoomsPage").then((m) => ({ default: m.PrivateRoomsPage })));
 const ProfilePage = lazy(() => import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
@@ -92,6 +93,7 @@ export function App() {
                 <Route path="/contacts" element={<RequireUser render={() => <ContactsPage />} />} />
                 <Route path="/dialogs/:id" element={<RequireUser render={(user) => <DialogPage meId={user.id} />} />} />
                 <Route path="/sessions" element={<RequireUser render={() => <SessionsPage />} />} />
+                <Route path="/admin/jabber" element={<RequireUser render={() => <JabberAdminPage />} />} />
                 <Route path="/profile" element={<RequireUser render={(user) => <ProfilePage user={user} />} />} />
                 <Route
                   path="/signin"

@@ -9,6 +9,7 @@ import { FormPage } from "../components/FormPage";
 import { validatePassword } from "./validation";
 import { ChatLayout } from "../components/ChatLayout";
 import { usePageTitle } from "../components/usePageTitle";
+import { useXmppInfo } from "../xmpp/useXmppInfo";
 
 /** Account details (username is immutable, 2.1.2), password change (2.1.4) and account removal (2.1.5). */
 export function ProfilePage({ user }: { user: User }) {
@@ -20,6 +21,7 @@ export function ProfilePage({ user }: { user: User }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const xmpp = useXmppInfo(user.id);
 
   async function submit() {
     setError(null);
@@ -58,6 +60,23 @@ export function ProfilePage({ user }: { user: User }) {
         </Typography>
         <Typography>Email: {user.email}</Typography>
       </Paper>
+      {xmpp && (
+        <Paper component="section" aria-labelledby="jabber-heading" sx={{ p: 3, maxWidth: 440, mx: "auto", mt: 2 }}>
+          <Typography id="jabber-heading" variant="h6" component="h2" gutterBottom>
+            Jabber (XMPP)
+          </Typography>
+          <Typography>
+            Jabber ID: <strong>{xmpp.jid}</strong>
+          </Typography>
+          <Typography>
+            Server: {xmpp.client_host}, port {xmpp.client_port}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Sign in from any Jabber client with this ID and your chat password. Jabber conversations are separate
+            from the chats on this site.
+          </Typography>
+        </Paper>
+      )}
       <FormPage title="Change password" heading="h2" onSubmit={() => void submit()} error={error}>
         <Stack spacing={2}>
           {done && (
