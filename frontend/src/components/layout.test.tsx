@@ -149,4 +149,24 @@ describe("page errors", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
+
+  it("recovers when the user navigates to another page", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Broken = () => {
+      throw new Error("chunk missing");
+    };
+    const { rerender } = render(
+      <PageErrorBoundary resetKey="/rooms">
+        <Broken />
+      </PageErrorBoundary>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    rerender(
+      <PageErrorBoundary resetKey="/contacts">
+        <p>Contacts page</p>
+      </PageErrorBoundary>,
+    );
+    expect(screen.getByText("Contacts page")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

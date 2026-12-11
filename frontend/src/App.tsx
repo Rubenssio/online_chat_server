@@ -69,7 +69,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 export function App() {
   const { state } = useAuth();
-  // A new page gets a fresh error boundary: navigating away from a failed page recovers.
+  // Navigating away from a page that failed to load recovers (see PageErrorBoundary).
   const { pathname } = useLocation();
   return (
     <RealtimeProvider>
@@ -82,7 +82,7 @@ export function App() {
         {state.status === "loading" ? (
           <Loading />
         ) : (
-          <PageErrorBoundary key={pathname}>
+          <PageErrorBoundary resetKey={pathname}>
             <Suspense fallback={<Loading />}>
               <Routes>
                 <Route path="/" element={<RequireUser render={(user) => <HomePage user={user} />} />} />

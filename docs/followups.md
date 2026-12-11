@@ -53,3 +53,6 @@ Format: `- [Mxx] finding (source: PR #n)`.
   cascade through the same message rows); Postgres aborts one with a 500. Rare (source: PR #18).
 - [M10] `room_bans.banned_by_id` and `room_invitations.invited_by_id` have no index; each account deletion
   scans both tables for the `SET NULL` (source: PR #18).
+- [M10] Vitest: one run in nine failed one test right after a checkout (not reproduced, test unknown); likely a
+  first lazy-page import slower than the 3 s `findBy*` wait. Watch CI; preload pages in `setup.ts` if it recurs
+  (source: PR #20 round 2).
