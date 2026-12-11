@@ -51,7 +51,8 @@ async function register(page, name, email, password) {
 async function signInAdmin(page) {
   await register(page, "admin", "admin@e2e.test", ADMIN_PASSWORD);
   const welcome = page.getByRole("heading", { name: "Welcome, admin" });
-  const taken = page.getByText("This username is taken.");
+  // On a database an earlier run used, the account exists; the email is checked before the username.
+  const taken = page.getByText(/^(This username is taken|An account with this email already exists)\.$/);
   await welcome.or(taken).waitFor();
   if (await welcome.isVisible()) return;
   await page.goto(`${WEB}/signin`);

@@ -59,4 +59,5 @@ Requirement IDs refer to `docs/requirements.md`.
   - [ ] S02b Jabber admin page follow-ups (PR #26 review): a manual refresh racing an auto-refresh can no
     longer show an older snapshot; polling stops when the session ends (401); the pause button keeps one
     accessible state (a changing label, no `aria-pressed`); header and profile share one `/api/xmpp` request;
-    the "admin link hidden" test waits for that request.
+    the "admin link hidden" test waits for that request. Also: an `/api/unread` load answered after a newer one is
+    dropped (the cause of the intermittent unread test), and e2e `s01-jabber.mjs` can rerun on a used database.
