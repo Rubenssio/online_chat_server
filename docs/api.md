@@ -667,13 +667,23 @@ compose network. Every request must carry `X-Internal-Secret: <XMPP_INTERNAL_SEC
 constant time); otherwise `403 {"detail": "forbidden"}`, checked before anything else. No CSRF header and
 no cookie.
 
-- `POST /internal/xmpp/auth` body `{"username": str, "password": str}`. The username is the XMPP local
-  part (Prosody lowercases it); it is matched case-insensitively against chat usernames. `200 {}` when the
-  password is right; `401 invalid_credentials` for an unknown user or a wrong password (same answer, same
-  timing). Per-account limit: 20 attempts per 15 minutes per lowercased username, every attempt counts,
-  `429 rate_limited` beyond. `422` when a field is missing, not a string, or longer than 128 characters.
+- `POST /internal/xmpp/auth` body `{"username": str, "password": str, "ip": str | null}`. The username is
+  the XMPP local part (Prosody lowercases it); it is matched case-insensitively against chat usernames.
+  `ip` is the Jabber client's address (at most 64 characters; Prosody always sends it).
+  `200 {"user_id": int}` when the password is right; Prosody keeps the id per username and deletes the
+  stored Jabber data of a name whose id changed (a deleted account's name registered again).
+  `401 invalid_credentials` for an unknown user or a wrong password (same answer, same timing).
+  Limits, `429 rate_limited` beyond: 20 attempts per 15 minutes per lowercased username (every attempt
+  counts; its own counter, separate from the web sign-in's); and per `ip`, 20 *failed* attempts per
+  5 minutes block that address (successful sign-ins do not count, so many users behind one address are
+  fine). `422` when a field is missing, not a string, or too long (128; `ip` 64).
 - `POST /internal/xmpp/user-exists` body `{"username": str}`. `200 {}` when a chat user with that
   username (case-insensitive) exists, else `404 user_not_found`.
+
+The backend also calls Prosody (`POST :5280/chat_admin/end-user {"username", "purge"}`, same secret, best
+effort, after the commit): on account deletion it closes the user's Jabber sessions and deletes their Jabber
+data; after a password reset, which signs out every browser, it closes the Jabber sessions too. A password
+change keeps other sessions (as in M01), Jabber ones included.
 
 ### `GET /api/xmpp` (auth)
 How to connect with a Jabber client:

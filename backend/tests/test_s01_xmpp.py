@@ -116,10 +116,10 @@ async def user_exists(
 
 
 async def test_s01_6_auth_accepts_right_password(client: httpx.AsyncClient) -> None:
-    await register(client, "alice@example.com", "alice")
+    user = await register(client, "alice@example.com", "alice")
     response = await xmpp_auth(client, "alice", PASSWORD)
     assert response.status_code == 200, response.text
-    assert response.json() == {}
+    assert response.json() == {"user_id": user["id"]}
 
 
 async def test_s01_6_auth_matches_username_case_insensitively(client: httpx.AsyncClient) -> None:
@@ -127,7 +127,6 @@ async def test_s01_6_auth_matches_username_case_insensitively(client: httpx.Asyn
     await register(client, "alice@example.com", "Alice")
     response = await xmpp_auth(client, "alice", PASSWORD)
     assert response.status_code == 200, response.text
-    assert response.json() == {}
     upper = await xmpp_auth(client, "ALICE", PASSWORD)
     assert upper.status_code == 200, upper.text
 
@@ -442,3 +441,51 @@ async def test_s01_6_admin_status_is_per_admin_user_not_per_browser(
     await register(alice, "alice@example.com", "alice")
     assert (await admin.get("/api/admin/xmpp/status")).status_code == 200
     assert (await alice.get("/api/admin/xmpp/status")).status_code == 403
+
+
+# --- review round 1: per-IP failures and a name reused by a new account -----------------------------------
+
+
+async def _auth_from(client: httpx.AsyncClient, username: str, password: str, ip: str) -> httpx.Response:
+    return await client.post(
+        AUTH_URL, json={"username": username, "password": password, "ip": ip}, headers=INTERNAL
+    )
+
+
+async def test_s01_6_auth_failures_limited_per_ip(client: httpx.AsyncClient) -> None:
+    """20 failed sign-ins from one IP (over any usernames) block that IP, even with the right password."""
+    await register(client, "alice@example.com", "alice")
+    for n in range(20):
+        failed = await _auth_from(client, f"user{n}", "wrong-password", "203.0.113.7")
+        assert failed.status_code == 401, failed.text
+    blocked = await _auth_from(client, "alice", PASSWORD, "203.0.113.7")
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.json() == {"detail": "rate_limited"}
+    other_ip = await _auth_from(client, "alice", PASSWORD, "203.0.113.8")
+    assert other_ip.status_code == 200, other_ip.text
+
+
+async def test_s01_6_auth_successes_do_not_count_per_ip(client: httpx.AsyncClient) -> None:
+    """Many users behind one address (or the federation load check) can all sign in."""
+    await register(client, "alice@example.com", "alice")
+    for _ in range(19):
+        ok = await _auth_from(client, "alice", PASSWORD, "203.0.113.9")
+        assert ok.status_code == 200, ok.text
+    for n in range(5):
+        assert (await _auth_from(client, f"nobody{n}", "x", "203.0.113.9")).status_code == 401
+    assert (await _auth_from(client, "alice", PASSWORD, "203.0.113.9")).status_code == 200
+
+
+async def test_s01_6_auth_user_id_changes_when_a_name_is_reused(
+    client: httpx.AsyncClient, make_client: Callable[[], httpx.AsyncClient]
+) -> None:
+    """Prosody wipes stored Jabber data when the id behind a username changes (deleted, re-registered)."""
+    first = await register(client, "alice@example.com", "alice")
+    deleted = await client.post("/api/auth/account/delete", json={"password": PASSWORD})
+    assert deleted.status_code == 204, deleted.text
+    other = make_client()
+    second = await register(other, "alice2@example.com", "alice")
+    response = await xmpp_auth(other, "alice", PASSWORD)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"user_id": second["id"]}
+    assert second["id"] != first["id"]

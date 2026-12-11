@@ -15,8 +15,9 @@ component libraries (slixmpp), but no maintained XMPP *server*. The note in the 
   needs a script runtime in the image and its admin API is larger than we need); the `prosody/prosody`
   Docker Hub image (still Prosody 0.11 on Debian 10).
 - **Accounts:** the Jabber account *is* the chat account. Our Prosody module `mod_auth_chat` checks the
-  username and password with the backend (`POST /internal/xmpp/auth`), so there is one password, argon2
-  stays the only hash, and the per-account sign-in limit applies to Jabber too. JID:
+  username and password with the backend (`POST /internal/xmpp/auth`), so there is one password and argon2
+  stays the only hash. Jabber sign-in has its own per-username limit (20 per 15 minutes, like the web
+  sign-in's) and a per-IP limit on failures (Prosody passes the client IP). JID:
   `<lowercased username>@XMPP_DOMAIN` (usernames are case-insensitively unique and use only characters
   valid in a JID local part). Accounts are not created or deleted over XMPP.
 - **Internal API safety:** `/internal/xmpp/*` is outside `/api`, so nginx never proxies it, and it needs
@@ -24,7 +25,8 @@ component libraries (slixmpp), but no maintained XMPP *server*. The note in the 
 - **Federation:** a second Prosody service, `xmpp-peer` (domain `chat-b.test`), with its own accounts and
   in-band registration, runs in the default `docker compose up`. Docker network aliases make both XMPP
   domains resolvable, and s2s goes over TLS with dialback, because the dev certificates are self-signed
-  (`s2s_secure_auth=false`). Only server A's client port 5222 is published. The peer's client port and
+  (`s2s_secure_auth=false`). Only server A's client port 5222 is published, on 127.0.0.1 by default
+  (`XMPP_BIND`), like Mailpit. The peer's client port and
   both s2s ports stay on the compose network. Real federation means real certificates,
   `XMPP_S2S_SECURE_AUTH=true` and publishing 5269.
 - **Admin screens:** our Prosody module `mod_chat_admin` reports client connections, s2s connections and
@@ -42,6 +44,8 @@ component libraries (slixmpp), but no maintained XMPP *server*. The note in the 
 - Two more small containers in `docker compose up`. Prosody keeps rosters and offline messages in the
   volumes `xmpp-data` and `xmpp-peer-data`.
 - Clients see a self-signed certificate in dev and must accept it once.
-- XMPP sessions are not ended by web sign-out, password change or account deletion; the next sign-in
-  fails after a password change or deletion. Listed in `docs/followups.md`.
+- Account deletion closes the user's Jabber sessions and deletes their Jabber data (roster, offline
+  messages, vCard ...); a password reset closes the sessions. Both are best-effort calls to Prosody. As a
+  backstop, Prosody remembers which chat account id owns each username's data and wipes it when a new
+  account signs in under a name that was freed. A password change keeps sessions, as on the web (M01).
 - The admin traffic counters live in Prosody's memory and reset when it restarts.

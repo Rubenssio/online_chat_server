@@ -257,3 +257,6 @@ async def reset_password(body: ResetIn, request: Request, db: Db) -> None:
     await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
     await db.commit()
     await request.app.state.realtime.end_user(user_id)
+    username = await db.scalar(select(User.username).where(User.id == user_id))
+    if username is not None:
+        request.app.state.xmpp_admin.end_user(username, purge=False)

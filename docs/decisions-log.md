@@ -411,3 +411,12 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] Federation load check: 50+50 clients, 500 messages, p95 about 0.55 s, PASS. One warm-up message each
   way first: opening the s2s link takes about 2 s once, which would make the 3 s check flaky on slow CI. CI runs
   it with 10+10.
+- [would-have-asked] Review of PR #25, round 1, FIX FIRST: (1) a deleted account's Jabber data would go to whoever
+  registers the freed username next; (2) Jabber sign-in had no per-IP limit. Fixes: account deletion asks Prosody
+  to close sessions and purge the data (best effort). As a backstop, `/internal/xmpp/auth` returns the
+  account id, and Prosody wipes a name's data when that id changes. A password reset closes Jabber sessions.
+  A per-IP limit counts *failed* Jabber sign-ins (20 per 5 min). Successes do not count, so 50 load-check
+  users from one container still sign in. Non-blocking fixes: constant-time secret check in Lua, 403 from the
+  backend logged as a config error, `user_exists` assumes true when it cannot ask (offline storage, not a
+  bounce), port 5222 bound to 127.0.0.1 by default (`XMPP_BIND`), ADR wording on the separate counter.
+  Kept as follow-ups: web bans over XMPP, an offline-delivery test.
