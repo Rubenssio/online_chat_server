@@ -7,6 +7,7 @@ Handshake checks Origin, then the session cookie; then the socket is registered 
 import asyncio
 import json
 import logging
+import random
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
@@ -100,8 +101,11 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
 
 async def _watch_session(conn: Connection) -> None:
     """Close the socket (4401) once its session has expired or no longer exists."""
+    # A random first delay, so sockets opened together (after a restart) do not all query at once.
+    delay = SESSION_RECHECK_SECONDS * (0.5 + random.random() / 2)  # noqa: S311 - not security relevant
     while True:
-        await asyncio.sleep(SESSION_RECHECK_SECONDS)
+        await asyncio.sleep(delay)
+        delay = SESSION_RECHECK_SECONDS
         try:
             async with get_sessionmaker()() as db:
                 session = await db.get(UserSession, conn.session_id)

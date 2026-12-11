@@ -716,3 +716,25 @@ async def test_m10_api_docs_can_be_turned_on(api_docs_on: None, app: FastAPI, pa
         response = await http.get(path)
 
     assert response.status_code == 200
+
+
+async def test_2_1_3_login_email_is_bounded(client_at: IpClientFactory) -> None:
+    """Review of PR #22: the email is a rate-limit key kept in memory, so an oversized one is a 422."""
+    response = await client_at("10.0.4.1").post(
+        "/api/auth/login", json={"email": "a" * 400 + "@example.com", "password": PASSWORD}
+    )
+    assert response.status_code == 422
+
+
+def test_rate_limiter_prunes_each_key_by_its_own_window() -> None:
+    """Review of PR #22: pruning triggered by a 60 s rule must not reset a 15-minute counter early."""
+    from app.ratelimit import RateLimiter
+
+    now = [0.0]
+    limiter = RateLimiter(clock=lambda: now[0])
+    for _ in range(3):
+        assert limiter.hit("long", 3, 900) is None
+    now[0] = 120.0
+    for n in range(50_001):  # enough keys to trigger pruning, all on a 60 s window
+        limiter.hit(f"short:{n}", 10, 60)
+    assert limiter.hit("long", 3, 900) is not None, "the 15-minute counter was pruned too early"

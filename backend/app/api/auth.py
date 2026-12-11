@@ -76,7 +76,8 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: str
+    # Bounded: the email is also a rate-limit key kept in memory (M10).
+    email: str = Field(max_length=320)
     password: str = Field(max_length=128)
     remember: bool = True
 

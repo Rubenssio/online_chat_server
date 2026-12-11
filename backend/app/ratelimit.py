@@ -11,26 +11,26 @@ from fastapi import Depends, HTTPException, Request, status
 
 @dataclass
 class RateLimiter:
-    # key -> (window start, count)
-    _windows: dict[str, tuple[float, int]] = field(default_factory=dict[str, tuple[float, int]])
+    # key -> (window start, count, window length); each key keeps its own rule's window for pruning.
+    _windows: dict[str, tuple[float, int, float]] = field(default_factory=dict[str, tuple[float, int, float]])
     clock: Callable[[], float] = time.monotonic
 
     def hit(self, key: str, limit: int, window_seconds: float) -> float | None:
         """Count one request. Returns seconds to wait if the limit is exceeded, else None."""
         now = self.clock()
-        start, count = self._windows.get(key, (now, 0))
+        start, count, _ = self._windows.get(key, (now, 0, window_seconds))
         if now - start >= window_seconds:
             start, count = now, 0
         count += 1
-        self._windows[key] = (start, count)
+        self._windows[key] = (start, count, window_seconds)
         if len(self._windows) > 50_000:
-            self._prune(now, window_seconds)
+            self._prune(now)
         if count > limit:
             return start + window_seconds - now
         return None
 
-    def _prune(self, now: float, window_seconds: float) -> None:
-        stale = [k for k, (start, _) in self._windows.items() if now - start >= window_seconds]
+    def _prune(self, now: float) -> None:
+        stale = [k for k, (start, _, window) in self._windows.items() if now - start >= window]
         for k in stale:
             del self._windows[k]
 
