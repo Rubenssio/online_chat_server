@@ -518,3 +518,13 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
 - [routine] e2e `s02f-anchor.mjs` by the test-writer (real layout is needed; jsdom has none), runs only when named;
   plus one unit test with a faked 100 px layout.
 - [routine] PR #32: review round 1 MERGE; one comment added, the rest in `docs/followups.md`.
+
+## 2026-12-11 S02g Offline delivery across federation checked
+- [routine] Seventh S02 pick: the PR #25 follow-up "no test of offline delivery between A and B" (requirement 6
+  with 2.5.6). Test only, no runtime change; the other open follow-ups were millisecond races or tidy-ups.
+- [routine] A separate script `loadtest.xmpp_offline_check` reusing the federation and ban check helpers, not a
+  new phase of `xmpp_check` (that one measures load; this needs sign-outs and sign-ins of one pair). Written
+  directly, without the test-writer: the script is itself the acceptance check and reads no implementation.
+- [routine] Offline storage is proven by the XEP-0203 delay stamp on the delivered copy, and the bounce must be
+  `service-unavailable` (review suggestions, applied before merge).
+- [routine] PR #33: review round 1 MERGE; two points fixed before merge, two in `docs/followups.md`.
