@@ -81,7 +81,7 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   (they only grow; a reset would break the ordering) (source: PR #28).
 - [S02b] `xmpp.test.tsx` "admin link is not shown to other users" waits by reading the mock's recorded results;
   a hand-held reply like the other S02b tests would read better (source: PR #28).
-- [S02c] A `message_updated` frame that arrives after its page was fetched by a reconnect reload is overwritten by
+- [S02c] (done in S02d, by `edited_at`) A `message_updated` frame that arrives after its page was fetched by a reconnect reload is overwritten by
   the older copy (pre-existing; the multi-page reload makes the window longer). Fix: remember ids edited by frame
   during a reload and keep the newer copy (source: PR #29).
 - [S02c] Edits and deletions above the visible area (live or applied by a reload) still move the view; anchoring
