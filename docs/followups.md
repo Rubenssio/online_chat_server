@@ -13,9 +13,9 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   `KEY SHARE`); switch membership changes to `FOR NO KEY UPDATE` if it shows (source: PR #8).
 - [post-1.0] Test the 64-character limit on the invite username; consider allowing the emoji zero-width joiner
   between two emoji in room names (Cf is rejected as a whole) (source: PR #8 round 2).
-- [post-1.0] Room chat: a reconnect reloads the newest page and drops older loaded pages, so a reader scrolled far
+- [post-1.0] (done in S02c, up to 20 pages) Room chat: a reconnect reloads the newest page and drops older loaded pages, so a reader scrolled far
   up loses their place; consider fetching only what changed (source: PR #10).
-- [M05] `useRoomMessages`: an older-page load that starts while a newest-page reload is in flight can still be
+- [M05] (already done: the reload bumps the generation again when it applies) `useRoomMessages`: an older-page load that starts while a newest-page reload is in flight can still be
   accepted; bump the generation again when the reload applies its result (source: PR #10 round 2).
 - [post-1.0] `_error` helper is repeated in contacts, dialogs, messages and rooms modules (source: PR #12).
 - [M07] Sidebar dialog list is not refetched for messages from already listed peers, so `last_message_id` and
@@ -81,3 +81,13 @@ release: small race windows and tidy-ups, none a requirement or security gap.
   (they only grow; a reset would break the ordering) (source: PR #28).
 - [S02b] `xmpp.test.tsx` "admin link is not shown to other users" waits by reading the mock's recorded results;
   a hand-held reply like the other S02b tests would read better (source: PR #28).
+- [S02c] A `message_updated` frame that arrives after its page was fetched by a reconnect reload is overwritten by
+  the older copy (pre-existing; the multi-page reload makes the window longer). Fix: remember ids edited by frame
+  during a reload and keep the newer copy (source: PR #29).
+- [S02c] Edits and deletions above the visible area (live or applied by a reload) still move the view; anchoring
+  the scroll to the first visible message would fix it (source: PR #29).
+- [S02c] A replaced reload stops between pages but its request in flight is not aborted (the API client has no
+  signal parameter). After a backend restart about 300 clients reload at once, each open chat up to 20 pages;
+  most readers have 1-2 loaded. Add a small random delay before the reload if that shows (source: PR #29).
+- [S02c] A reader with more than 20 pages loaded still loses the older ones on reconnect (documented limit)
+  (source: PR #29).
