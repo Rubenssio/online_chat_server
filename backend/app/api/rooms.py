@@ -220,17 +220,28 @@ async def load_room(
     message writes: they run in parallel with each other but wait for, and block, membership changes, so
     nobody posts in a room after their ban has committed.
     """
-    stmt = select(Room).where(Room.id == room_id)
-    if lock:
-        stmt = stmt.with_for_update()
-    elif shared_lock:
-        stmt = stmt.with_for_update(read=True)
-    room = await db.scalar(stmt)
-    if room is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
-    member = await db.scalar(
-        select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == me)
-    )
+    if lock or shared_lock:
+        stmt = select(Room).where(Room.id == room_id).with_for_update(read=shared_lock and not lock)
+        room = await db.scalar(stmt)
+        if room is None:
+            raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
+        # Safe as a second statement: membership changes and deletion need the room lock we now hold.
+        member = await db.scalar(
+            select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.user_id == me)
+        )
+    else:
+        # Unlocked: one statement, so both come from one snapshot. Two statements could see the room before
+        # a concurrent deletion commits and the (cascaded) membership after it: not_a_member instead of 404.
+        row = (
+            await db.execute(
+                select(Room, RoomMember)
+                .outerjoin(RoomMember, (RoomMember.room_id == Room.id) & (RoomMember.user_id == me))
+                .where(Room.id == room_id)
+            )
+        ).one_or_none()
+        if row is None:
+            raise _error(status.HTTP_404_NOT_FOUND, "room_not_found")
+        room, member = row
     if not room.is_public and member is None:
         invited = allow_invited and await _invitation_exists(db, room_id, me)
         if not invited:

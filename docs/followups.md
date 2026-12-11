@@ -40,6 +40,3 @@ release: small race windows and tidy-ups, none a requirement or security gap.
 - [post-1.0] Vitest: one run in nine failed one test right after a checkout (not reproduced, test unknown); likely a
   first lazy-page import slower than the 3 s `findBy*` wait. Watch CI; preload pages in `setup.ts` if it recurs
   (source: PR #20 round 2).
-- [post-1.0] CI `backend-test` failed once on 5e10a4d (PR #22) and passed on the next push with no backend change;
-  locally all 951 passed. The job log could not be read from the build sandbox. Suspect a timing-sensitive test
-  (WebSocket or presence) on a slow runner; read the log next time it happens (source: CI on PR #22).
