@@ -67,3 +67,7 @@ Requirement IDs refer to `docs/requirements.md`.
     newest page, so a reader scrolled far up keeps their place; overlapping reloads apply only the newest.
     Done 2026-12-11: PR #29; Vitest 143/143, new e2e `s02c-reconnect` (fails on the old hook), m04/m07/m09 pass,
     review FIX then MERGE.
+  - [ ] S02d An edit is never undone by a page that was fetched before it (2.5.4; follow-up from PR #29): a
+    `message_updated` frame (or the reader's own edit) that lands while a reconnect reload or an older page is in
+    flight is kept when that page applies, by comparing `edited_at`; replies quoting it keep the new text, and
+    replies quoting a message deleted meanwhile drop the quote.
