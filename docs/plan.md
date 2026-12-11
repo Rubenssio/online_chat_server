@@ -56,8 +56,9 @@ Requirement IDs refer to `docs/requirements.md`.
     two chat accounts and refuses it when either has banned the other; a new ban removes the pair from each
     other's Jabber contact list. Closes the S01 follow-up "a banned user can still message over Jabber".
     Done 2026-12-11: PR #27; 1018 backend tests, live `xmpp_ban_check` PASS, federation 50+50 unchanged (p95 0.53 s).
-  - [ ] S02b Jabber admin page follow-ups (PR #26 review): a manual refresh racing an auto-refresh can no
+  - [x] S02b Jabber admin page follow-ups (PR #26 review): a manual refresh racing an auto-refresh can no
     longer show an older snapshot; polling stops when the session ends (401); the pause button keeps one
     accessible state (a changing label, no `aria-pressed`); header and profile share one `/api/xmpp` request;
     the "admin link hidden" test waits for that request. Also: an `/api/unread` load answered after a newer one is
     dropped (the cause of the intermittent unread test), and e2e `s01-jabber.mjs` can rerun on a used database.
+    Done 2026-12-11: PR #28; Vitest 133/133, e2e `s01-jabber` and `m09-ui` (axe) pass, review MERGE.

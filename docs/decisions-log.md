@@ -470,3 +470,5 @@ Newest at the bottom. Tags: `[owner]` decided by Ruben, `[routine]` cheap to rev
   applied in answer order. Same numbering fix in `UnreadProvider`; a deterministic test holds the older answer.
 - [routine] e2e `s01-jabber.mjs` waited only for "username taken" when `admin` already exists; the email is checked
   first, so a rerun on a used database timed out. It now accepts either message.
+- [routine] PR #28: review round 1 MERGE; one non-blocking point fixed (a successful refresh after a 401 resumes
+  polling), the rest in `docs/followups.md`.
