@@ -23,10 +23,10 @@ from app.auth import (
     verify_password,
 )
 from app.config import get_settings
-from app.db import get_session
+from app.db import constraint_name, get_session
 from app.mail import Mailer, build_message
 from app.models import PasswordResetToken, User, UserSession
-from app.ratelimit import rate_limit
+from app.ratelimit import LOGIN_PER_EMAIL, Limiter, enforce, rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -134,11 +134,13 @@ async def register(body: RegisterIn, request: Request, response: Response, db: D
 
 
 def _conflict_code(exc: IntegrityError) -> str:
-    return "username_taken" if "username" in str(exc.orig) else "email_taken"
+    return "username_taken" if constraint_name(exc) == "uq_users_username_lower" else "email_taken"
 
 
 @router.post("/login", dependencies=[Depends(rate_limit("login", 10, 60))])
-async def login(body: LoginIn, request: Request, response: Response, db: Db) -> UserOut:
+async def login(body: LoginIn, request: Request, response: Response, db: Db, limiter: Limiter) -> UserOut:
+    # Per account too, so guesses spread over many IPs are slowed down as well.
+    enforce(limiter, LOGIN_PER_EMAIL, body.email)
     user = await db.scalar(select(User).where(User.email == body.email))
     if not await verify_password(user.password_hash if user else None, body.password) or user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
@@ -169,7 +171,17 @@ async def change_password(body: PasswordChangeIn, auth: Auth, db: Db) -> None:
     if not await verify_password(auth.user.password_hash, body.current_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_current_password")
     auth.user.password_hash = await hash_password(body.new_password)
+    await _void_reset_tokens(db, auth.user.id)
     await db.commit()
+
+
+async def _void_reset_tokens(db: AsyncSession, user_id: int) -> None:
+    """An older reset mail must not work once the password has been set again."""
+    await db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user_id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now_utc())
+    )
 
 
 @router.post(
@@ -239,6 +251,7 @@ async def reset_password(body: ResetIn, request: Request, db: Db) -> None:
     await db.execute(
         update(User).where(User.id == user_id).values(password_hash=await hash_password(body.new_password))
     )
+    await _void_reset_tokens(db, user_id)
     # Recovery assumes the account may be compromised: sign out every browser.
     await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
     await db.commit()

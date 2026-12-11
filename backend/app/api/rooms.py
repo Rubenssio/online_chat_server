@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app import ratelimit
 from app.api.users import hold_users, lock_pair
 from app.auth import Auth
 from app.db import get_session
@@ -281,8 +282,9 @@ def notify_invitations_changed(hub: Realtime, user_ids: list[int]) -> None:
 
 
 @router.post("/rooms", status_code=status.HTTP_201_CREATED)
-async def create_room(body: RoomCreate, auth: Auth, db: Db) -> RoomOut:
+async def create_room(body: RoomCreate, auth: Auth, db: Db, limiter: ratelimit.Limiter) -> RoomOut:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.CREATE_ROOM, me)
     room = Room(
         name=body.name, description=body.description, is_public=body.visibility == "public", owner_id=me
     )
@@ -583,7 +585,10 @@ async def _set_admin(
 
 
 @router.post("/rooms/{room_id}/invitations", status_code=status.HTTP_204_NO_CONTENT)
-async def invite(room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: Hub) -> None:
+async def invite(
+    room_id: Id, body: InvitationCreate, auth: Auth, db: Db, hub: Hub, limiter: ratelimit.Limiter
+) -> None:
+    ratelimit.enforce(limiter, ratelimit.INVITE, auth.user.id)
     access = await load_room(db, room_id, auth.user.id, lock=True)
     require_role(access, "member")
     if access.room.is_public:

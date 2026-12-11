@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, false, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import ratelimit
 from app.api.attachments import (
     Comment,
     Files,
@@ -225,8 +226,11 @@ async def dialog_history(
 
 
 @router.post("/dialogs/{user_id}/messages", status_code=status.HTTP_201_CREATED)
-async def send_dialog_message(user_id: Id, body: MessageCreate, auth: Auth, db: Db, hub: Hub) -> MessageOut:
+async def send_dialog_message(
+    user_id: Id, body: MessageCreate, auth: Auth, db: Db, hub: Hub, limiter: ratelimit.Limiter
+) -> MessageOut:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.SEND, me)
     peer = await _peer(db, me, user_id)
     await _writable(db, me, peer.id)
     dialog_id = await _get_or_create_dialog(db, me, peer.id)
@@ -246,11 +250,13 @@ async def send_dialog_attachment(
     db: Db,
     hub: Hub,
     files: Files,
+    limiter: ratelimit.Limiter,
     text: FormText = "",
     comment: Comment = "",
     reply_to_id: ReplyTo = None,
 ) -> MessageOut:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.SEND, me)
     peer = await _peer(db, me, user_id)
     # Unlocked first, so nothing is written to disk for a pair that may not talk.
     await _writable(db, me, peer.id, lock=False)

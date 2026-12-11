@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
+from app import ratelimit
 from app.api.rooms import Db, Hub, Id, UserRef
 from app.api.users import hold_users, lock_pair, ordered
 from app.auth import Auth
@@ -193,8 +194,11 @@ async def list_requests(auth: Auth, db: Db) -> FriendRequests:
 
 
 @router.post("/friend-requests", status_code=status.HTTP_201_CREATED)
-async def send_request(body: FriendRequestCreate, auth: Auth, db: Db, hub: Hub) -> RequestResult:
+async def send_request(
+    body: FriendRequestCreate, auth: Auth, db: Db, hub: Hub, limiter: ratelimit.Limiter
+) -> RequestResult:
     me = auth.user.id
+    ratelimit.enforce(limiter, ratelimit.FRIEND_REQUEST, me)
     name = body.username.strip().lower()
     target = await db.scalar(select(User).where(func.lower(User.username) == name))
     if target is None:
